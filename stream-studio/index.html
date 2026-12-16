@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Студия стримов — PyCRKa</title>
+<meta name="claude:search" content="Пульт подготовки прямого эфира для стримера: генератор названий, описания и тегов по игре, жанрам и описанию игры. Пользователь выбирает лучшее название и набор тегов, а вкладка с итоговой сборкой собирает всё в карточки с кнопками копирования перед стартом трансляции. Светлый интерфейс с красными акцентами в духе панели автора.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff0033">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: бодрый рабочий инструмент автора, без лишних слов
+   IDEA: монтажный пульт — слева «заготовки», справа плёнка расписания
+   PICTURE: живой список заголовков с полосой длины как на таймлайне
+   COLOUR and TYPE: белый, красный YouTube #ff0033, чернила #0f0f0f; Onest
+   LAYOUT: шапка-вкладки, две рабочие панели, на телефоне — в столбик */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0f0f);--ink:light-dark(#0f0f0f,#f1f1f1);--mut:light-dark(#606060,#aaa);--line:light-dark(#e5e5e5,#2a2a2a);--soft:light-dark(#f2f2f2,#1c1c1c);--red:#ff0033;--ok:light-dark(#0a7d3e,#4cd38a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;text-wrap:balance;margin:0}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--soft);padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.pri{background:var(--red);border-color:var(--red);color:#fff}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px}
+input[list]::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--red);color:#fff;padding:20px max(24px,calc((100vw - 1800px)/2 + 24px)) 0}
+header h1{font-size:clamp(28px,4vw,44px);font-weight:800}
+header p{margin:6px 0 16px;opacity:.9}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;border:0;color:#fff;border-radius:10px 10px 0 0;opacity:.85}
+nav .dot[hidden]{display:none!important}
+nav .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#1ed760;margin-left:8px;vertical-align:middle;box-shadow:0 0 0 2px #fff}
+nav button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+</style>
+<header>
+<h1>Студия стримов</h1>
+<p>Подготовка названия, описания и тегов к прямому эфиру.</p>
+<nav role="tablist">
+<button role="tab" id="t-gen" aria-selected="true" data-v="gen">Генератор</button>
+<button role="tab" id="t-plan" aria-selected="false" data-v="plan">Готово к стриму<i class="dot" id="t-dot" hidden></i></button>
+</nav>
+</header>
+
+<style>
+.wrap{max-width:1800px;margin:0 auto;padding:clamp(20px,3vw,40px) 24px}
+#s-rest{margin-top:28px}.h-desc{margin-top:0}
+.grid{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:32px}
+@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+h2{font-size:22px;margin-bottom:8px}
+@media(min-width:821px){
+ #v-gen{padding-top:16px;padding-bottom:0}
+ #v-gen .grid{height:calc(100vh - var(--hh,140px) - 16px)}
+ #gf,#v-gen .right{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:24px}
+ #gf{padding-right:10px}#gf label{margin:8px 0 3px}#gf h2{margin-bottom:4px}
+ #v-gen .right{padding-right:6px}}
+@media(min-width:1400px){
+ #v-gen .grid{grid-template-columns:minmax(0,370px) minmax(0,1fr) minmax(0,1fr);gap:28px}
+ #v-gen .right{display:contents}
+ #s-titles,#s-rest{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:0 6px 24px 0}
+ #s-rest{margin-top:0}
+ #g-desc{min-height:300px}}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px}.shead h2{margin:0}
+@media(min-width:821px){.shead{position:sticky;top:0;z-index:2;background:var(--bg);padding:0 0 8px}}
+.titles{list-style:none;margin:0;padding:0}
+.titles li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.titles .t{font-weight:600;font-size:17px}
+.bar{grid-column:1/-1;height:6px;background:var(--soft);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar i.long{background:var(--red)}
+.meta{font-size:13px;color:var(--mut);white-space:nowrap}
+.acts{display:flex;gap:6px}
+.acts button{min-height:40px;padding:0 12px;font-size:14px}
+textarea{min-height:260px;resize:vertical;line-height:1.5}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tags .tg{min-height:34px;border-radius:999px;padding:0 12px;font-size:14px;font-weight:500}
+.tags .tg.off{opacity:.45;text-decoration:line-through}
+.titles li.sel{background:light-dark(#fff0f3,#2a1016);box-shadow:inset 3px 0 0 var(--red);padding-left:10px}
+#g-list li{cursor:pointer}
+.tags span{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.empty{color:var(--mut);padding:24px 0}
+.inrow{display:flex;gap:8px}.inrow input{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.chip button{min-height:36px;border:0;border-radius:0;padding:0 12px;font-size:14px}
+.chip button+button{padding:0 10px;color:var(--mut)}
+.chip.on,.chip.on button{background:var(--red);color:#fff}
+#g-gch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#g-gch .chip{display:flex;border-radius:10px;background:var(--soft)}
+#g-gch .chip button{background:transparent}
+#g-gch .chip button{min-height:38px;font-size:14px}
+#g-gch .gn{flex:1;text-align:left;padding:6px 6px 6px 12px;line-height:1.2;overflow-wrap:anywhere}
+#g-gch .chip button.ic{flex:none;padding:0 6px;font-size:13px}
+@media(hover:hover){#g-gch .ic{display:none}#g-gch .chip:hover .ic,#g-gch .chip:focus-within .ic{display:block}}
+#g-gch .chip.on,#g-gch .chip.on button{background:var(--red);color:#fff}
+#g-gch .chip button.ic{padding:0 8px;color:var(--mut)}
+#g-gch .chip.on button.ic{color:#fff}
+#g-gadd{min-height:36px;border-radius:999px;font-size:14px;border-style:dashed}
+.steam{margin-top:10px}
+.gtop{margin:4px 0 8px}
+#g-ai{background:linear-gradient(135deg,#ff0033,#ff7a00);border:0;color:#fff}
+.aist{white-space:normal;margin:0 0 4px;min-height:1em}.aihint{white-space:normal}
+.aibadge{font-size:13px;font-weight:600;background:linear-gradient(135deg,#ff0033,#ff7a00);color:#fff;border-radius:999px;padding:2px 10px;vertical-align:middle}
+button.busy{opacity:.6;pointer-events:none}
+#g-about{min-height:84px;font-size:15px}
+.ents{margin:6px 0 0}
+.ents .lbl{font-size:13px;color:var(--mut);align-self:center;margin-right:2px;background:none!important;padding:0!important}
+.ents .tg{min-height:32px;font-size:13px}
+.gform{margin-top:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
+.gform label{margin-top:0}.gform textarea{min-height:90px;margin-bottom:4px}.gform input{margin-bottom:10px}
+#g-addgame{min-height:36px;border-radius:999px;font-size:14px;border-style:dashed}
+details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;margin-top:12px}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+<main id="v-gen" class="wrap">
+<div class="grid">
+<form id="gf" onsubmit="return false">
+<h2>Что делаем?</h2>
+<div class="tools gtop"><button class="pri" type="button" id="g-ai">✨ ИИ-генерация</button><button type="button" id="g-go">Сгенерировать</button><button type="button" id="g-more">Ещё варианты</button></div>
+<p class="meta aist" id="ai-st"></p>
+<details id="ai-set"><summary>Настройки ИИ (Gemini)</summary>
+<label for="ai-key">Ключ Gemini API</label>
+<div class="inrow"><input id="ai-key" type="password" autocomplete="off" placeholder="Вставь ключ из Google AI Studio"><button type="button" id="ai-check">Проверить</button></div>
+<label for="ai-model">Модель</label><select id="ai-model"><option value="">Выберется сама после проверки ключа</option></select>
+<p class="meta aihint">Ключ хранится только в этом браузере и никуда, кроме Google, не отправляется. Получить бесплатный ключ: aistudio.google.com → Get API key.</p>
+</details>
+<label for="g-topic">Тема стрима</label>
+<input id="g-topic" value="Как выиграть первую катку" placeholder="Например: лучшие места высадки">
+<label>Мои игры</label>
+<div class="chips" id="g-chips"></div>
+<label for="g-game">Игра</label>
+<div class="inrow"><input id="g-game" list="games" value="Fortnite" placeholder="Любая игра" autocomplete="off"><button type="button" id="c-game">Копировать</button></div>
+<datalist id="games"><option value="Fortnite"><option value="Apex Legends"><option value="Minecraft"><option value="CS2"><option value="GTA V"><option value="Roblox"><option value="Valorant"><option value="Dota 2"><option value="PUBG"><option value="Brawl Stars"></datalist>
+<label for="g-style">Стиль</label>
+<select id="g-style"><option value="hype">Хайп</option><option value="chill">Чилл</option><option value="bait">Кликбейт</option><option value="chal">Челлендж</option><option value="guide">Гайд</option><option value="news">Новости</option></select>
+<label for="g-ru">Игра по-русски (подставляется сама, можно исправить)</label>
+<input id="g-ru" placeholder="Впишите игру выше">
+<label>Жанр (до 10, для известных игр выбирается сам)</label>
+<div class="chips" id="g-gch"></div>
+<div class="inrow steam"><input id="g-steam" aria-label="Импорт жанров из Steam" placeholder="Вставь жанры из Steam (через запятую)..."><button type="button" id="g-steam-go">Добавить</button></div>
+<label for="g-about">Суть / описание игры (из Steam)</label>
+<textarea id="g-about" class="about" placeholder="Вставь краткое описание игры со страницы Steam"></textarea>
+<div class="ents tags" id="g-ents"></div>
+<div id="g-gform" class="gform" hidden>
+<label for="gf-name">Название кнопки</label><input id="gf-name" maxlength="30" placeholder="Казуальные игры">
+<label for="gf-tags">Теги на русском (через запятую)</label><textarea id="gf-tags" placeholder="казуальные игры, легкие игры на пк, расслабляющие игры, мини игры"></textarea>
+<label for="gf-en">Теги на английском (необязательно: если пусто, подставятся из словаря)</label><textarea id="gf-en" placeholder="casual game, easy pc games, relaxing games, mini games"></textarea>
+<p class="meta" id="gf-prev"></p>
+<div class="tools"><button type="button" class="pri" id="gf-save">Сохранить</button><button type="button" id="gf-cancel">Отмена</button></div>
+</div>
+<details id="g-links"><summary>Мои ссылки</summary>
+<label for="l-tg">Telegram</label><input id="l-tg" placeholder="https://t.me/...">
+<label for="l-ig">Instagram</label><input id="l-ig" placeholder="https://instagram.com/...">
+<label for="l-don">Донаты</label><input id="l-don" placeholder="Ссылка на донаты">
+</details>
+</form>
+<div class="right">
+<section id="s-titles">
+<div class="shead"><h2>Названия <span class="aibadge" id="ai-badge" hidden>✨ ИИ</span></h2><span class="acts"><button type="button" id="g-ai2">✨ Ещё от ИИ</button><button type="button" id="g-more2">↻ Ещё варианты</button></span></div>
+<p class="meta">Зелёная полоса: до 60 символов, целиком видно в поиске. Красная: обрежется.</p>
+<ul class="titles" id="g-list"></ul>
+</section>
+<section id="s-rest">
+<h2 class="h-desc">Описание</h2>
+<textarea id="g-desc" aria-label="Описание ролика"></textarea>
+<div class="tools"><button id="c-desc">Копировать описание</button></div>
+<h2 style="margin-top:28px">Теги</h2>
+<p class="meta" id="g-tlen"></p>
+<div class="tags" id="g-tags"></div>
+<p class="meta">Клик по тегу убирает его из сборки, повторный клик возвращает.</p>
+<div class="tools"><button id="c-tags">Забрать все теги</button></div>
+</section>
+</div>
+</div>
+</main>
+
+<style>
+.ready{max-width:750px}
+.card .n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:13px;margin-right:8px}
+.card h3 span:first-child{color:var(--ink)}
+button.sm{min-height:34px;font-size:13px;padding:0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}.seg button{border:0;border-radius:0;min-height:36px;background:transparent}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#r-thumb{min-height:200px;font-size:15px}
+.drop{display:flex;align-items:center;justify-content:center;text-align:center;min-height:96px;margin-top:14px;padding:14px;border:2px dashed var(--line);border-radius:12px;color:var(--mut);cursor:pointer;font-size:15px}
+.drop:hover,.drop.over,.drop:focus-visible{border-color:var(--red);color:var(--ink);outline:none}
+#r-out{margin-top:12px}#r-prev{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--soft)}
+#r-stat{white-space:normal;font-size:14px;margin:8px 0;color:var(--ink)}
+button.big{min-height:52px;font-size:17px;width:100%}
+button.done{background:var(--ok)!important;border-color:var(--ok)!important;color:#fff!important}
+.rhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15px;color:var(--mut);font-weight:600;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.card .row{display:flex;gap:8px;align-items:flex-start}.card .row>:first-child{flex:1}
+.card textarea{min-height:180px}
+.card .line{padding:10px 12px;background:var(--soft);border-radius:10px;overflow-wrap:anywhere;font-size:15px}
+.card ul{list-style:none;margin:0;padding:0}.card li{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
+.card li:last-child{border:0}
+.empty{color:var(--mut);font-size:15px}
+.ok{color:var(--ok);font-weight:600}
+</style>
+<main id="v-plan" class="wrap ready" hidden>
+<div class="rhead"><h2>Готово к стриму</h2><button type="button" id="r-clear">Очистить сборку</button></div>
+<section class="card"><h3><span><b class="n">1</b>Название</span><span id="r-tlen" class="meta"></span></h3><div class="row"><input id="r-title" placeholder="Выберите название в генераторе"><button type="button" data-rc="title">Копировать</button></div></section>
+<section class="card"><h3><span><b class="n">2</b>Описание</span></h3><textarea id="r-desc" aria-label="Итоговое описание"></textarea><div class="tools"><button type="button" data-rc="desc">Копировать</button></div></section>
+<section class="card"><h3><span><b class="n">3</b>Название игры</span></h3><div class="row"><div class="line" id="r-game"></div><button type="button" data-rc="game">Копировать</button></div></section>
+<section class="card"><h3><span><b class="n">4</b>Теги</span><span id="r-tcnt" class="meta"></span></h3><div class="line" id="r-tags"></div><div class="tools"><button type="button" data-rc="tags">Копировать</button></div></section>
+<section class="card"><h3><span><b class="n">5</b>Для миниатюры (превью)</span><button type="button" class="sm" data-rc="all">Скопировать всё одной сводкой</button></h3>
+<div class="seg" role="group" aria-label="Язык промпта"><button type="button" data-lang="ru">Промпт RU</button><button type="button" data-lang="en">Prompt EN</button></div>
+<textarea id="r-thumb" aria-label="Промпт для миниатюры"></textarea>
+<div class="tools"><button type="button" data-rc="thumb">Копировать для миниатюры</button></div>
+<label class="drop" id="r-drop" tabindex="0"><input type="file" id="r-file" accept="image/*" hidden><span id="r-droptxt">Перетащи обложку сюда, выбери файл или нажми Ctrl+V</span></label>
+<div id="r-out" hidden><img id="r-prev" alt="Сжатая обложка"><p class="meta" id="r-stat"></p><button type="button" class="pri big" id="r-dl">Скачать обложку (&lt; 2 МБ)</button></div>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(v=>v[1]);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1400)};
+async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);if(btn){const o=btn.dataset.o||btn.textContent;btn.dataset.o=o;btn.textContent='Скопировано ✓';btn.classList.add('done');clearTimeout(btn._t);btn._t=setTimeout(()=>{btn.textContent=o;btn.classList.remove('done')},1500)}else toast('Скопировано');return true}catch(e){toast('Не удалось скопировать, выделите вручную');return false}}
+
+const setHH=()=>document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');setHH();addEventListener('resize',setHH);
+/* вкладки */
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.setAttribute('aria-selected',x===b));
+  $('#v-gen').hidden=b.dataset.v!=='gen';$('#v-plan').hidden=b.dataset.v!=='plan';store.set('yt-tab',b.dataset.v)}));
+if(store.get('yt-tab','gen')==='plan')$('#t-plan').click();
+
+/* генератор */
+const lowfirst=s=>s?s[0].toLowerCase()+s.slice(1):s;
+const capFirst=s=>s.replace(/^([^\p{L}\p{N}]*)(\p{L})/u,(m,p,c)=>p+c.toUpperCase()).replace(/([.?!]\s+)(\p{L})/gu,(m,p,c)=>p+c.toUpperCase());
+const fill=(tp,d,h)=>capFirst(tp.replace(/\{T\}/g,d.T).replace(/\{G\}/g,d.G).replace(/\{H\}/g,(h||'').replace('{Y}',d.Y)).replace(/\{Y\}/g,d.Y));
+const ASTOP=new Set('в во на с со к ко по о об от до из у за для без при про над под и а но или что как это эта этот эти тот та те же ли бы не ни вы вас вам вами ты тебя тебе мы нас нам я меня мне он она они его её ее их им ней нем который которая которое которые которых кто где когда чтобы если уже ещё еще очень так там тут всё все весь вся свой своя свои своих ваш ваша ваши наш наша буквально просто только даже между через после перед вместе каждый каждая любой любая игра игре игру игры игрок игрока вашей вашего'.split(' '));
+const isVerb=w=>/(ть|ться|ете|етесь|ешь|ишь|ет|ют|ут|ит|ят|ал|ала|али|ил|ила|или|ался|алась|ется|ится|ются|ятся|ыл|ыла|ыли|ите|айте|йте)$/.test(w);
+const isAdj=w=>/(ая|яя|ый|ий|ой|ое|ее|ую|юю|ые|ие|ых|их|ым|им|ыми|ими|ого|его|ому|ему)$/.test(w)&&w.length>3&&!(w.length>=6&&/(нее|лее|рее|чее|шее|тее|вее|дее|мее)$/.test(w));
+const isAdv=w=>/(льно|енно|ально|ически|ично|ьно|ско|тно)$/.test(w);
+function nomN(w){if(/[цщшчж]ей$/.test(w))return w.replace(/ей$/,'а');if(/ой$/.test(w)&&w.length>4)return w.replace(/ой$/,'а');if(/[кгхцнтлрмвдсзб]у$/.test(w)&&w.length>4)return w.replace(/у$/,'а');if(/ю$/.test(w)&&w.length>4)return w.replace(/ю$/,'я');if(/[ыи]$/.test(w)&&w.length>5&&!/ии$/.test(w))return w;return w}
+function nomA(w){return w.replace(/ую$/,'ая').replace(/юю$/,'яя').replace(/ой$/,'ая')}
+const VIVID=[['безум','безумие'],['сумасш','безумие'],['пьян','пьянка'],['выпив','выпивка'],['алкогол','алкоголь'],['страш','страх'],['страх','страх'],['жут','жуть'],['ужас','ужас'],['кошмар','кошмар'],['опасн','опасность'],['кров','кровь'],['смерт','смерть'],['гибел','гибель'],['душ','душа'],['хаос','хаос'],['азарт','азарт'],['ставк','ставка'],['риск','риск'],['демон','демон'],['проклят','проклятие'],['тьм','тьма'],['темн','тьма'],['любов','любовь'],['любит','любовь'],['влюб','любовь'],['страст','страсть'],['ярост','ярость'],['мест','месть'],['судьб','судьба'],['удач','удача'],['везен','удача'],['безжалост','жестокость'],['жесток','жестокость'],['соблазн','соблазн'],['искуш','искушение'],['тайн','тайна'],['секрет','секрет'],['ловушк','ловушка'],['обман','обман'],['предател','предательство'],['выжив','выживание'],['охот','охота'],['погон','погоня'],['битв','битва'],['войн','война'],['магия','магия'],['магическ','магия'],['ведьм','ведьма'],['призрак','призрак'],['монстр','монстр'],['зомби','зомби'],['ад','ад'],['рай','рай'],['богин','богиня'],['бог','бог'],['дьявол','дьявол'],['рулетк','рулетка'],['карт','карты'],['казино','казино'],['бар','бар'],['вечеринк','вечеринка'],['похмел','похмелье']];
+const vivid=w=>{for(const[r,n]of VIVID){if(r.length<=3?w===r||w.startsWith(r)&&w.length<=r.length+2:w.startsWith(r))return n}return null};
+function entities(txt){const out={ph:[],nn:[],prep:[],q:[],v:[],vb:[]};if(!txt||!txt.trim())return out;
+ const qre=/[«"“„]([^»"”“]{2,40})[»"”]\s*((?:[а-яёa-z-]+[\s,]+){0,3})/gi;let mq;
+ while((mq=qre.exec(txt.toLowerCase()))){const q=mq[1].trim().replace(/\s+/g,' '),qw=q.split(' '),tail=mq[2].split(/[\s,]+/).filter(Boolean);
+  if(qw.length===1&&isAdj(qw[0])){const n=tail.find(w=>!isAdj(w)&&!ASTOP.has(w)&&!isVerb(w)&&w.length>3);if(n){const fi=/(ой|ей|ую|ю|у|а|я)$/.test(n)&&!/[^аеиоуыэюя]ой$/.test(n)||/[цщшчжк]ей$|ой$/.test(n)&&n.length>4;out.q.push((fi?nomA(qw[0]):qw[0].replace(/ую$/,'ая'))+' '+nomN(n))}}
+  else if(qw.length>1)out.q.push(q)
+  else if(!ASTOP.has(qw[0])&&qw[0].length>3)out.q.push(nomN(qw[0]))}
+ const sent=txt.replace(/[«»"“”„]/g,'').split(/[.!?\n]+/).map(x=>x.trim()).filter(Boolean);
+ for(const se of sent){const w=se.toLowerCase().split(/[\s,;:()–—-]+/).filter(Boolean);
+  for(const x of w){const vv=vivid(x);if(vv)out.v.push(vv);if(isVerb(x)&&/(ете|ите|еете|аете)$/.test(x)&&x.length>5&&vv)out.vb.push(x);else if(!isVerb(x)&&!isAdj(x)&&!isAdv(x)&&!ASTOP.has(x)&&x.length>4&&!vv&&/[уюаяоеыиь]$/.test(x)===false)out.nn.push(nomN(x))}
+  for(let i=0;i<w.length;i++){const x=w[i];
+   const gen=x==='до'||x==='без'||x==='ради';if((x==='с'||gen||x==='против')&&w[i+1]&&!ASTOP.has(w[i+1])&&(gen||!isVerb(w[i+1]))&&!isAdv(w[i+1])){let k=i+1;const ph=[x];while(k<w.length&&isAdj(w[k])&&ph.length<3){ph.push(w[k]);k++}if(k<w.length&&!ASTOP.has(w[k])&&(gen||!isVerb(w[k]))){ph.push(w[k]);out.prep.push(ph.join(' '));const nn=nomN(w[k]);if(nn.length>3&&x!=='до'&&x!=='без'&&x!=='ради')out.nn.push(nn)}continue}
+   if(isAdj(x)&&!ASTOP.has(x)){let k=i;const ad=[];while(k<w.length&&isAdj(w[k])&&!ASTOP.has(w[k])){ad.push(w[k]);k++}const n=w[k];if(n&&!ASTOP.has(n)&&!isVerb(n)&&!isAdv(n)&&n.length>3){const nn=nomN(n);out.ph.push(ad.map(nomA).concat(nn).join(' '));if(ad.length>1)out.ph.push(nomA(ad[ad.length-1])+' '+nn);i=k}continue}
+  }}
+ const u=a=>[...new Set(a)];out.q=u(out.q);out.ph=u(out.q.concat(out.ph));out.nn=u(out.nn).filter(n=>!out.ph.some(p=>p.split(' ').includes(n)));out.prep=u(out.prep);const rt=x=>x.slice(0,4);out.v=u(out.v).filter(v=>!out.ph.concat(out.nn,out.q,out.prep).some(p=>p.split(' ').some(z=>rt(z)===rt(v))));out.vb=u(out.vb);out.first=sent[0]||'';return out}
+let GABOUT=store.get('yt-gabout',{});if(!GABOUT||typeof GABOUT!=='object')GABOUT={};
+function loadAbout(){const k=gkey();$('#g-about').value=(k&&GABOUT[k])||'';showEnts()}
+let GOFF=store.get('yt-goff',{});if(!GOFF||typeof GOFF!=='object')GOFF={};
+const offSet=()=>new Set(GOFF[gkey()]||[]);
+function entList(e){return[...new Set(e.q.concat(e.ph.filter(p=>p.split(' ').length<=2&&!e.q.includes(p)),e.nn,e.v,e.prep.filter(p=>!/^с /.test(p)),e.vb))].slice(0,14)}
+function filterEnts(e){const off=offSet();if(!off.size)return e;const ok=x=>!off.has(x);
+ const r={...e,q:e.q.filter(ok),ph:e.ph.filter(p=>ok(p)&&!p.split(' ').some(w=>off.has(w))),nn:e.nn.filter(ok),v:e.v.filter(ok),vb:e.vb.filter(ok),prep:e.prep.filter(p=>ok(p)&&!off.has(nomN(p.split(' ').pop())))};
+ const cut=new Set(e.ph.filter(p=>!r.ph.includes(p)));if(cut.size)r.ph=r.ph.filter(p=>![...cut].some(c=>c.endsWith(p)||p.endsWith(c)&&off.has(c)));return r}
+function showEnts(){const e=entities($('#g-about').value),all=entList(e),off=offSet();
+ $('#g-ents').innerHTML=all.length?'<span class="lbl">Найдено:</span>'+all.map((x,i)=>`<button type="button" class="tg ${off.has(x)?'off':''}" data-en="${i}" aria-pressed="${!off.has(x)}">${esc(x)}</button>`).join(''):'';showEnts.cur=all}
+const CH_NAME='PyCRKa',CH_TAGS=['PyCRKa','Русяка'];
+function data(){const g=$('#g-game').value.trim();return{about:filterEnts(entities($('#g-about').value)),T:capFirst($('#g-topic').value.trim()||'Мой лучший матч'),G:g||'игре',g,Y:new Date().getFullYear(),st:$('#g-style').value,kw:[],ch:CH_NAME,chRaw:CH_NAME,chs:CH_TAGS.slice(),genre:[],gsel:gsel.slice(),fmt:'stream'}}
+const TONE_OF={indie:'fun',anime:'fun',coop:'fun',sim:'fun',shooter:'comp',br:'comp',horror:'dark',surv:'tense',rpg:'epic'};
+function toneOf(k){if(TONE_OF[k])return TONE_OF[k];const n=((GEN[k]||{}).n||'').toLowerCase();
+ if(/азарт|ставк|казин|рулет|карточ|покер|гемблинг/.test(n))return'gamble';
+ if(/демон|психолог|хоррор|ужас|мрач|готик|лавкрафт|кошмар|страш/.test(n))return'dark';
+ if(/шутер|рояль|битв|спорт|гонк|файт|соревн/.test(n))return'comp';
+ if(/выжив/.test(n))return'tense';
+ if(/казуал|инди|аниме|кооп|фан|юмор|мил|уют|вечерин|симул|песочн|семейн|новелл/.test(n))return'fun';
+ if(/приключ|rpg|ролев|экшен|соулс|рогалик|открыт|стратег|сюжет|платформ|метроид/.test(n))return'epic';return null}
+const TP={
+ fun:{h:['Что я вообще запустил?!','Это точно законно?','Самая странная игра года','Кто это придумал?!'],q:['Это вообще игра?','Зачем я это запустил?','Что здесь происходит?'],r:['Не могу перестать смеяться','Чат в шоке','Я в шоке от этой игры'],c:['Пробуем всё подряд','Делаем максимально глупо','Сломали игру на стриме'],t:['Безумие в {g}','Хаос в {g}','Абсурд в {g}']},
+ comp:{h:['Рейтинг горит','Жёсткий камбэк','Каждая катка — финал','Одна ошибка — конец'],q:['Сможем затащить?','Кто сильнее?','Удержим рейтинг?'],r:['Руки трясутся','Это был клатч','Рейтинг горит'],c:['1 против всех','Тащим катки','Только победа','Выжить любой ценой'],t:['Тащим катки в {g}','1 против всех в {g}','Камбэк в {g}']},
+ tense:{h:['Нервы на пределе','Мне здесь не нравится','Кричу громче скримеров'],q:['Доживу до утра?','Ты бы выдержал?','Что там в темноте?'],r:['Кричу громче скримеров','Нервы на пределе','Я больше не могу'],c:['Не оборачивайся','Играю с выключенным светом'],t:['Страх в {g}','Ночь в {g}','Кошмар в {g}']},
+ epic:{h:['Идём до босса','Секреты и хардкор','Первый заход','Вот это атмосфера'],q:['Пройду с первого раза?','Что скрывает этот мир?'],r:['Это было эпично','Я влюбился в эту игру','Вот это атмосфера'],c:['Идём до босса','Без смертей','Секреты и хардкор','Первый заход'],t:['Первый заход в {g}','Путь героя в {g}','Секреты {g}']},
+ gamble:{h:['Ставлю всё на кон!','Рискну всем','Ва-банк!'],q:['Повезёт или нет?','Рискнём?','Сорву куш?'],r:['Азарт зашкаливает','Руки дрожат на каждой ставке'],c:['Рискну всем','Играю ва-банк'],t:['Рискну всем в {g}','Ва-банк в {g}','Азарт в {g}']},
+ dark:{h:['Игра на нервах','Мне здесь не по себе','Это затягивает'],q:['Сколько я выдержу?','Кто здесь опасен на самом деле?'],r:['Мурашки по коже','Нервы на пределе'],c:['Игра на нервах','Не смотри ей в глаза'],t:['Тьма в {g}','Одержимость в {g}','Кошмар в {g}']}};
+const SP={
+ hype:{tail:'!',emo:' 🔥'},
+ chill:{h:['Спокойный вечер','Уютный стрим','Чилим и болтаем','Без спешки'],r:['Просто кайфую','Атмосферный вечер'],q:['Расслабимся?','Посидим вечерком?']},
+ bait:{caps:true,h:['ВЫ НЕ ПОВЕРИТЕ','Я НЕ ОЖИДАЛ','ЭТО СЛОМАЛО МЕНЯ']},
+ chal:{c:['Без права на ошибку','Сможем или нет?','Челлендж принят']},
+ guide:{h:['Гайд для новичков','Разбор по шагам','Советы, которых не хватало'],q:['Как играть в {g}?','Стоит ли играть в {g}?']},
+ news:{h:['Что нового','Свежий патч','Первый взгляд на обнову'],t:['Что нового в {g}','Обновление {g}','Патч в {g}']}};
+const CREAT=/демон|ведьм|призрак|монстр|богин|дьявол|вампир|красотк|девушк|дева|чудовищ|босс|маньяк|убийц|сущност|гость/;
+function genTitles(d){const S=SP[d.st]||{},L=x=>[...x].length,C=capFirst,E=d.about;
+ const cnt={};gsel.forEach(k=>{const t=toneOf(k);if(t)cnt[t]=(cnt[t]||0)+1});
+ const allE=[...E.q,...E.ph,...E.nn,...E.v].join(' ');
+ if(/ставк|рулет|азарт|казин|удач|риск/.test(allE))cnt.gamble=(cnt.gamble||0)+1;
+ if(/демон|безум|кошмар|проклят|тьма|ужас|страх/.test(allE))cnt.dark=(cnt.dark||0)+1;
+ let tones=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);if(!tones.length)tones=['fun'];
+ const pool=(ti,key)=>{const own=(TP[tones[ti%tones.length]]||TP.fun)[key]||[];const sty=S[key]||[];return sty.length&&Math.random()<.5?sty:own};
+ const G=d.g||'игре',w=G.split(/\s+/),gS=L(G)>18?w.slice(0,2).join(' '):G,R=$('#g-ru').value.trim(),rw=R.split(/\s+/),gR=R&&L(R)<=18?R:(rw.length>2?rw.slice(0,2).join(' '):R);
+ const T=d.T,used=new Set(),tw=new Set(T.toLowerCase().split(/\s+/).map(x=>x.slice(0,4)));
+ const one=a=>{const ok=a.filter(x=>!x.toLowerCase().split(/\s+/).some(w=>w.length>3&&tw.has(w.slice(0,4))));const b=ok.length?ok:a;const pv=genTitles.prevU||new Set();const f=shuffle(b).find(x=>!used.has(x)&&!pv.has(x))||shuffle(b).find(x=>!used.has(x))||b[0];used.add(f);return f};
+ const style=x=>{if(S.caps)x=x.toUpperCase();if(S.tail&&!/[!?…]$/.test(x))x+=S.tail;return x};
+ // очередь слов: все активные образы, сначала те, что не мелькали в прошлый раз
+ const NOM=[...new Set([...E.q,...E.ph.filter(p=>p.split(' ').length<=2),...E.nn,...E.v])],PREP=E.prep.filter(p=>!/^с /.test(p)),WITH=E.prep.filter(p=>/^с /.test(p)),VB=E.vb;
+ const lastW=genTitles.lastW||new Set(),usedW=new Set();
+ const mkQ=a=>{const f=shuffle(a.filter(x=>!lastW.has(x))),o=shuffle(a.filter(x=>lastW.has(x)));return f.concat(o)};
+ let q=mkQ(NOM);const take=(f)=>{const pool_=f?q.filter(f):q;let x=pool_.find(y=>!usedW.has(y));if(!x){x=pool_[0];if(!x)return null}usedW.add(x);q=q.filter(y=>y!==x).concat(x);return x};
+ const creature=()=>q.some(x=>CREAT.test(x)&&!usedW.has(x))?take(x=>CREAT.test(x)&&!usedW.has(x)):null;const hasCr=NOM.some(x=>CREAT.test(x));const neut=()=>take(x=>/ие$|ое$/.test(x));
+ const EP=[];const add=(k,fn,need=1)=>{if(NOM.length>=need)EP.push([k,fn])};
+ add('a',()=>{const x=take();return g=>[`${C(x)}: ${T} | ${g}`,`${C(x)} | ${g}`]});
+ add('b',()=>{const x=take(),y=take();return g=>[`${C(x)} и ${y} | ${g}`,`${C(x)} и ${y}`]},2);
+ add('c',()=>{const x=take(),y=take(),z=take();return g=>[`${C(x)}, ${y} и ${z} | ${g}`,`${C(x)}, ${y} и ${z}`]},3);
+ add('d',()=>{const x=take();return g=>[`${C(x)} в ${g}: ${T}`,`${C(x)} в ${g}`]});
+ add('e',()=>{const x=take();return g=>[`${C(x)} на стриме | ${g}`,`${C(x)} на стриме`]});
+ if(hasCr)add('f',()=>{const x=creature()||NOM.find(y=>CREAT.test(y));return g=>[`${C(x)} против меня: кто кого? | ${g}`,`${C(x)} против меня | ${g}`]});
+ add('g',()=>{const x=take();return g=>[`${C(x)}, но всё пошло не так | ${g}`,`${C(x)}, но всё не так | ${g}`]});
+ if(hasCr)add('h',()=>{const x=creature()||NOM.find(y=>CREAT.test(y));return g=>[`Я и ${x}: чем это кончится? | ${g}`,`Я и ${x}: чем кончится?`]});
+ if(WITH.length)add('i',()=>{const x=take(y=>!WITH.some(w=>w.includes(y.split(' ').pop().slice(0,4)))),w=pick(WITH);return g=>[`${C(x)} ${w} | ${g}`,`${C(x)} ${w}`]});
+ if(PREP.length&&NOM.length)EP.push(['l',()=>{const x=take(y=>y.split(' ').length===1),p=pick(PREP);return x?g=>[`${C(x)} ${p} | ${g}`,`${C(x)} ${p}`]:g=>[`${C(p)} | ${g}`]}]);
+ if(PREP.length)EP.push(['j',()=>{const p=pick(PREP);return g=>[`${C(p)}? ${T} | ${g}`,`${C(p)} | ${g}: ${T}`,`${C(p)} | ${g}`]}]);
+ if(VB.length)EP.push(['k',()=>{const v=pick(VB);return g=>[`Вы ${v}? Я тоже | ${g}`,`Вы тоже ${v}? | ${g}`]}]);
+ // жанровые живые формулы
+ const TF=[];
+ if(tones.includes('gamble')){TF.push(['ga',()=>g=>[`Рискну всем в ${g}: ${T}`,`Рискну всем в ${g}`]],['gb',()=>g=>[`Повезёт или нет? ${T} | ${g}`,`Повезёт или нет? | ${g}`]],['gc',()=>g=>[`Ставлю всё на кон! ${T} | ${g}`,`Ставлю всё на кон! | ${g}`]]);if(NOM.length)TF.push(['gd',()=>{const x=take();return g=>[`Ставка — жизнь: ${x} в ${g}`,`Ставка — жизнь | ${g}`]}])}
+ if(tones.includes('dark')){TF.push(['da',()=>{const x=creature()||NOM.find(y=>CREAT.test(y));return x?g=>[`${C(x)} проверяет нервы | ${g}`,`${C(x)} проверяет нервы`]:g=>[`Игра на нервах | ${g}`]}],['db',()=>g=>[`Игра на нервах: ${T} | ${g}`,`Игра на нервах | ${g}`]]);
+  const nx=NOM.find(x=>/ие$|ое$/.test(x));if(nx&&WITH.length)TF.push(['dc',()=>{const x=neut()||nx,w=pick(WITH);return g=>[`Чистое ${x} ${w} | ${g}`,`Чистое ${x} ${w}`]}]);
+  if(NOM.length)TF.push(['dd',()=>{const x=take(y=>y.split(' ').length===2)||take();return g=>[`${C(x)} в ${g}: ${T}`,`${C(x)} в ${g}`]}])}
+ // общие формулы по тону
+ const GF=[
+  ['x1',()=>{const h=style(one(pool(0,'h')));return g=>[`${h}${/[!?.…]$/.test(h)?' ':': '}${T} | ${g}`,`${h} | ${g}`]}],
+  ['x2',()=>{const qq=one(pool(1,'q'));return g=>{const x=qq.replace('{g}',g);return[`${x} ${T} | ${g}`,`${x} | ${g}`,x]}}],
+  ['x3',()=>{const r=style(one(pool(0,'r')));return g=>[`${r} — ${T} | ${g}`,`${g}: ${r}`]}],
+  ['x4',()=>{const c=one(pool(1,'c'));return g=>[`${c} | ${g}: ${T}`,`${T}. ${c} | ${g}`,`${c} | ${g}`]}],
+  ['x5',()=>g=>[`Залетаем в ${g}: ${T}`,`Залетаем в ${g}`]],
+  ['x6',()=>g=>[`Что творится в ${g}?! ${T}`,`Что творится в ${g}?!`]],
+  ['x7',()=>{const t=one(pool(0,'t'));return g=>{const x=t.replace('{g}',g);return[`${x}: ${T}`,x]}}],
+  ['x8',()=>g=>[`🔴 ${T} | ${g}`+(S.emo||''),`🔴 ${g}: ${T}`]],
+  ['x9',()=>g=>({guide:[`Гайд: ${T} | ${g}`,`Гайд по ${g}`],news:[`Обновление ${g}: ${T}`,`Что нового в ${g}`],chal:[`Челлендж: ${T} | ${g}`,`Челлендж в ${g}`],hype:[`${T}!!! | ${g}`,`Это ${g}!!!`],chill:[`Чилл-вечер: ${T} | ${g}`,`Чилл-вечер в ${g}`],bait:[`ВЫ НЕ ПОВЕРИТЕ: ${T} | ${g}`,`ВЫ НЕ ПОВЕРИТЕ, ЧТО В ${g.toUpperCase()}`]}[d.st]||[`${T} | ${g}`])]];
+ const lastK=genTitles.lastK||new Set();const pickK=(a,n)=>{const f=shuffle(a.filter(x=>!lastK.has(x[0]))),o=shuffle(a.filter(x=>lastK.has(x[0])));return f.concat(o).slice(0,n)};
+ const nE=Math.min(EP.length,NOM.length>=6?5:NOM.length>=3?4:3),nT=Math.min(TF.length,2);
+ const ch=pickK(EP,nE).concat(pickK(TF,nT));ch.push(...pickK(GF,8-ch.length));
+ genTitles.lastK=new Set(ch.map(x=>x[0]));
+ const out=[];ch.forEach(([k,mk],i)=>{const f=mk();const prefShort=i%2===1;const gs=[...new Set(prefShort?[gS,gR||gS,G]:[G,gS,gR||gS])].filter(Boolean);
+  let best=null;for(const g of gs){const c=f(g).map(capFirst).find(x=>L(x)<=60);if(c&&(!best||(L(c)>L(best)&&L(best)<45)))best=c;if(best&&L(best)>=45)break}
+  if(!best){const c=f(gS).map(capFirst);best=c[c.length-1]}
+  if(L(best)<45){for(const tl of [' — смотрим вместе',' — залетай в чат',' — заходи на огонёк']){if(L(best+tl)>=45&&L(best+tl)<=60&&!/[!?]$/.test(best)){best+=tl;break}}}
+  if(!out.includes(best))out.push(best)});
+ genTitles.lastW=usedW;genTitles.prevU=used;return shuffle(out).slice(0,8)}
+const LK=['l-tg','l-ig','l-don'];
+function links(){const o={};LK.forEach(k=>o[k]=$('#'+k).value.trim());return o}
+const htag=t=>'#'+t.replace(/[^\p{L}\p{N}_]/gu,'');
+function genDesc(d){const L=links(),kw=d.kw.join(', '),tg=genTags(d);
+ const soc=[['💬 Telegram',L['l-tg']],['📸 Instagram',L['l-ig']],['💰 Донаты',L['l-don']]].filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n');
+ const hs=[...new Set([d.g,(d.about.ph[0]&&d.about.ph[0].split(' ').length<=2?d.about.ph[0]:d.about.ph[1])||d.about.nn[0]||'',d.fmt==='stream'?'стрим':'',d.chRaw].filter(Boolean).map(htag))].filter(h=>h.length>1).join(' ');
+ const out=[];
+ if(d.fmt==='stream'){
+  out.push(`🔴 Стрим по ${d.G}`+(AIR&&AIR.teaser?`\n${AIR.teaser}`:d.about.first?`\n${capFirst(d.about.first)}.`:'')+(kw?`\nСегодня в программе: ${kw}.`:'')+'\nЗаходи, общаемся в чате!');
+  out.push('📜 Правила чата:\n— уважаем друг друга, без оскорблений\n— без спама и ссылок\n— не подсказываем позиции (стрим-снайпинг)');
+  out.push('👍 Лайк, подписка и колокольчик — лучшая поддержка канала!\n📺 Записи прошлых стримов — во вкладке «Трансляции»');
+ }else{
+  out.push(`${d.T} | ${d.G}`+(d.about.first?`\n${capFirst(d.about.first)}.`:'')+(kw?`\nВ этом видео: ${kw}.`:''));
+  out.push('Если ролик зашёл — ставь лайк и подписывайся, чтобы не пропустить новые видео.');
+  out.push('⏱ Таймкоды:\n0:00 — Вступление\n0:30 — '+d.T+'\n3:00 — Главное\n6:00 — Итоги');
+  out.push('🔴 Стримы — на этом канале, вкладка «Трансляции»'+'\n💬 Напиши в комментариях, какой ролик снять следующим!');
+ }
+ if(soc)out.push(soc);if(hs)out.push(hs);out.push('— '+d.ch);
+ return out.join('\n\n')}
+const RU={'escape from tarkov':'Тарков',tarkov:'Тарков',rust:'Раст','the finals':'Зе Файналс','elden ring':'Элден Ринг','dead by daylight':'ДБД','sea of thieves':'Си оф Сивс',phasmophobia:'Фазмофобия','hollow knight':'Холлоу Найт','lethal company':'Летал Компани','among us':'Амонг Ас','fall guys':'Фолл Гайс','marvel rivals':'Марвел Ривалс',deadlock:'Дэдлок','helldivers 2':'Хеллдайверс 2',warframe:'Варфрейм','resident evil':'Резидент Эвил',fortnite:'Фортнайт','apex legends':'Апекс',apex:'Апекс',minecraft:'Майнкрафт',cs2:'КС2','counter-strike 2':'КС2','gta v':'ГТА 5','gta 5':'ГТА 5',roblox:'Роблокс',valorant:'Валорант','dota 2':'Дота 2',pubg:'ПАБГ','brawl stars':'Бравл Старс',warzone:'Варзон','call of duty warzone':'Варзон','call of duty':'Кал оф Дьюти','rainbow six siege':'Радуга',standoff:'Стандофф','standoff 2':'Стандофф 2','genshin impact':'Геншин',overwatch:'Овервотч','overwatch 2':'Овервотч 2','rocket league':'Рокет Лига','clash royale':'Клеш Рояль','free fire':'Фри Фаер','league of legends':'Лига Легенд'};
+const MOD={
+ ru:{base:['геймплей','на русском','гайд','советы','фишки','секреты','обзор','как играть','лучшие моменты','мета','новый сезон','обновление','топ','{Y}'],guide:['гайд для новичков','обучение','как побеждать','как стать про','ошибки новичков','лучшая тактика'],hype:['эпичные моменты','нереальная победа','хайлайты','топ моменты'],fun:['приколы','смешные моменты','баги','фейлы','угар'],chal:['челлендж','испытание','невозможный челлендж'],news:['новости','обнова','патч','что нового'],stream:['стрим','стрим на русском','прямой эфир','русский стример']},
+ en:{base:['gameplay','tips','guide','highlights','best moments','new season','meta','{Y}','tutorial','pro tips'],guide:['beginner guide','how to win','tips and tricks'],hype:['epic moments','insane win','clutch'],fun:['funny moments','fails','glitches'],chal:['challenge','impossible challenge'],news:['update','patch notes','news'],stream:['live','stream','livestream','live stream']}};
+function tagLen(list){return list.reduce((n,t)=>n+[...t].length+(/\s/.test(t)?2:0),0)+Math.max(0,list.length-1)}
+const LIM=400,MAXT=14;
+const DB={
+ 'apex legends':{ru:'Апекс Легендс',sh:'апекс',g:['королевская битва','батл рояль','шутер от первого лица'],t:['apex legends ranked','апекс рейтинг','мувмент апекс','apex legends на русском','апекс гайд','apex legends монтаж','лучшая легенда апекс','apex legends season']},
+ fortnite:{ru:'Фортнайт',sh:'фортнайт',g:['королевская битва','батл рояль','шутер от третьего лица'],t:['fortnite на русском','фортнайт новый сезон','фортнайт победа','фортнайт строительство','fortnite zero build','фортнайт без строительства','фортнайт обновление','фортнайт ранговый','фортнайт глава','fortnite chapter']},
+ warzone:{ru:'Варзон',sh:'варзон',g:['королевская битва','шутер','call of duty'],t:['call of duty warzone','варзон на русском','варзон сборка','лучшая сборка варзон','варзон мета','warzone loadout','варзон победа','cod warzone','варзон рейтинг','варзон новый сезон']},
+ valorant:{ru:'Валорант',sh:'валорант',g:['тактический шутер','шутер от первого лица'],t:['valorant на русском','валорант рейтинг','valorant ranked','валорант гайд','валорант агенты','валорант прицел','валорант раскидка','валорант эйс','валорант монтаж','valorant highlights']},
+ warframe:{ru:'Варфрейм',sh:'варфрейм',g:['лутер шутер','ммо шутер','кооператив'],t:['warframe на русском','варфрейм гайд','варфрейм билд','варфрейм для новичков','варфрейм фарм','варфрейм обновление','варфрейм прохождение','warframe build','варфрейм платина','варфрейм варфреймы']},
+ 'resident evil':{ru:'Резидент Эвил',sh:'резидент',g:['хоррор','survival horror','хоррор игры'],t:['resident evil на русском','резидент эвил прохождение','резидент ивел','обитель зла','resident evil walkthrough','резидент эвил хоррор','resident evil ремейк','резидент эвил концовка','resident evil 4','резидент эвил 4']},
+ 'wuthering waves':{ru:'Вузеринг Вейвс',sh:'вува',g:['гача','аниме игра','открытый мир','rpg'],t:['wuthering waves на русском','вузеринг вейвс','wuwa','вува гайд','вува крутки','wuthering waves гача','вува билд','вува персонажи','вува баннер','wuthering waves pulls']},
+ cs2:{ru:'КС2',sh:'кс2',g:['тактический шутер','шутер от первого лица','киберспорт'],t:['counter strike 2','кс 2','cs2 на русском','кс2 премьер','cs2 faceit','кс2 фейсит','кс2 раскидки','кс2 мувик','кс2 прицел','кс2 скины']},
+ 'dota 2':{ru:'Дота 2',sh:'дота',g:['моба','moba','стратегия'],t:['dota 2 на русском','дота 2 гайд','дота 2 рейтинг','дота 2 патч','дота 2 мета','дота 2 керри','dota 2 ranked','дота 2 мид','дота 2 тренировка','dota 2 highlights']},
+ minecraft:{ru:'Майнкрафт',sh:'майнкрафт',g:['песочница','выживание'],t:['minecraft на русском','майнкрафт выживание','майнкрафт сервер','майнкрафт моды','майнкрафт хардкор','майнкрафт постройки','майнкрафт прохождение','minecraft survival','майнкрафт с другом','майнкрафт сид']},
+ 'gta v':{ru:'ГТА 5',sh:'гта',g:['открытый мир','экшен'],t:['gta 5 на русском','гта 5 рп','gta 5 online','гта онлайн','гта 5 прохождение','гта 5 моды','gta rp','гта 5 миссии','гта 5 смешные моменты','gta v online']},
+ roblox:{ru:'Роблокс',sh:'роблокс',g:['песочница','мини игры'],t:['roblox на русском','роблокс обби','роблокс хоррор','роблокс с друзьями','роблокс симулятор','роблокс промокоды','роблокс игры','roblox obby','роблокс доорс','роблокс тавер']},
+ pubg:{ru:'ПАБГ',sh:'пабг',g:['королевская битва','батл рояль','шутер'],t:['pubg battlegrounds','пубг','pubg на русском','пабг рейтинг','пабг победа','пабг тактика','pubg ranked','пабг пк','пабг обновление','pubg highlights']},
+ 'genshin impact':{ru:'Геншин Импакт',sh:'геншин',g:['гача','аниме игра','открытый мир','rpg'],t:['genshin impact на русском','геншин импакт','геншин крутки','геншин гайд','геншин билд','геншин баннер','геншин персонажи','genshin pulls','геншин бездна','геншин новый регион']},
+ 'escape from tarkov':{ru:'Тарков',sh:'тарков',g:['хардкорный шутер','extraction shooter'],t:['escape from tarkov на русском','побег из таркова','тарков вайп','тарков квесты','тарков гайд','тарков рейды','тарков для новичков','тарков сборка','тарков pve','eft']},
+ rust:{ru:'Раст',sh:'раст',g:['выживание','пвп выживание'],t:['rust на русском','раст выживание','раст рейды','раст соло','раст вайп','раст база','раст пвп','rust survival','раст гайд','раст сервер']},
+ 'dead by daylight':{ru:'ДБД',sh:'дбд',g:['хоррор','асимметричный хоррор'],t:['dead by daylight на русском','дед бай дейлайт','дбд маньяк','дбд выживший','дбд гайд','dbd killer','дбд перки','дбд билд','дбд новый маньяк','dbd survivor']},
+ 'brawl stars':{ru:'Бравл Старс',sh:'бравл старс',g:['мобильная игра','арена'],t:['brawl stars на русском','бравл старс кубки','бравл старс новый боец','бравл старс обновление','бравл пасс','бравл старс ранги','бравл старс гайд','brawl stars trophies','бравл старс открытие','бравл'] },
+ 'standoff 2':{ru:'Стандофф 2',sh:'стандофф',g:['мобильный шутер','тактический шутер'],t:['standoff 2 на русском','стандофф 2 союзники','стандофф 2 рейтинг','стандофф 2 обновление','стандофф 2 скины','стандофф 2 мувик','so2','стандофф 2 соревновательный','стендофф 2','standoff 2 highlights']},
+ 'league of legends':{ru:'Лига Легенд',sh:'лол',g:['моба','moba'],t:['league of legends на русском','лига легенд','лол гайд','лол рейтинг','lol ranked','лол чемпион','лол мета','лол билд','лол патч','lol highlights']},
+ 'overwatch 2':{ru:'Овервотч 2',sh:'овервотч',g:['геройский шутер','командный шутер'],t:['overwatch 2 на русском','овервотч 2 рейтинг','overwatch 2 ranked','овервотч гайд','овервотч герои','овервотч мета','овервотч новый сезон','овервотч танк','овервотч хил','overwatch highlights']},
+ 'marvel rivals':{ru:'Марвел Ривалс',sh:'марвел ривалс',g:['геройский шутер','командный шутер'],t:['marvel rivals на русском','марвел ривалс рейтинг','marvel rivals ranked','марвел ривалс гайд','марвел ривалс герои','марвел ривалс мета','марвел ривалс тир лист','марвел ривалс новый сезон','марвел ривалс обновление','marvel rivals highlights']},
+ 'elden ring':{ru:'Элден Ринг',sh:'элден ринг',g:['соулслайк','rpg','хардкор'],t:['elden ring на русском','элден ринг прохождение','элден ринг босс','элден ринг билд','элден ринг гайд','elden ring boss','элден ринг для новичков','элден ринг концовка','элден ринг dlc','elden ring walkthrough']},
+ 'lethal company':{ru:'Летал Компани',sh:'летал компани',g:['кооп хоррор','хоррор','кооператив'],t:['lethal company на русском','летал компани с друзьями','летал компани моды','летал компани монстры','летал компани угар','lethal company funny','летал компани смешные моменты','летал компани гайд','летал компани прохождение','lethal company мод']},
+ phasmophobia:{ru:'Фазмофобия',sh:'фазмо',g:['кооп хоррор','охота на призраков'],t:['phasmophobia на русском','фазмофобия','фазмофобия призраки','фазмофобия гайд','фазмофобия кошмар','фазмофобия с друзьями','фазмофобия обновление','phasmophobia ghost','фазмофобия улики','фазмофобия соло']}};
+const ALIAS={apex:'apex legends',cs:'cs2','cs 2':'cs2','counter-strike 2':'cs2','counter strike 2':'cs2','gta 5':'gta v',gta:'gta v',dota:'dota 2',tarkov:'escape from tarkov',eft:'escape from tarkov',standoff:'standoff 2',lol:'league of legends',overwatch:'overwatch 2','call of duty warzone':'warzone','cod warzone':'warzone',re4:'resident evil','resident evil 4':'resident evil',wuwa:'wuthering waves',genshin:'genshin impact',dbd:'dead by daylight',pubg:'pubg','pubg battlegrounds':'pubg'};
+const preset=g=>{const k=(g||'').trim().toLowerCase();return DB[ALIAS[k]||k]||null};
+Object.entries(DB).forEach(([k,v])=>{RU[k]=v.ru});Object.entries(ALIAS).forEach(([a,k])=>{RU[a]=DB[k].ru});
+const STOP=new Set('как в на и с по за для не а но до от из у о я мы ты это то же ли бы со во к'.split(' '));
+const words=t=>t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu,' ').split(/\s+/).filter(x=>x.length>2&&!STOP.has(x));
+const SOFT=new Set(['игр','пк','онлайн','game','games','pc','online']);
+const stem=w=>w.length>5?w.slice(0,5):w.replace(/[аеиоуыяюэйь]$/,'');
+function chunks(t){const w=words(t);if(!w.length)return[];return[w.slice(0,3).join(' ')]}
+const GEN={
+ shooter:{n:'Шутер',p:[['шутер','shooter'],['онлайн шутер','online shooter'],['шутеры на пк','pc shooter']]},
+ horror:{n:'Хоррор',p:[['хоррор','horror game'],['страшные игры','scary games'],['ужасы','survival horror']]},
+ indie:{n:'Инди',p:[['инди игры','indie game'],['новинки инди','new indie games'],['необычные игры на пк','unusual pc games']]},
+ rpg:{n:'Экшен / RPG',p:[['экшен','action game'],['ролевые игры','rpg'],['прокачка персонажа','action rpg']]},
+ surv:{n:'Выживание',p:[['выживание','survival game'],['крафт','crafting'],['строительство базы','base building']]},
+ sim:{n:'Симулятор',p:[['симулятор','simulator'],['игры симуляторы','simulation game'],['менеджмент','management game']]},
+ anime:{n:'Аниме',p:[['аниме игра','anime game'],['визуальная новелла','visual novel'],['японские игры','japanese games']]},
+ coop:{n:'Кооп / Фан',p:[['кооперативные игры','co-op games'],['игры с друзьями','games with friends'],['смешные моменты в играх','funny moments']]},
+ br:{n:'Батл-рояль',p:[['королевская битва','battle royale'],['батл рояль','battle royale game'],['последний выживший','last man standing']]}};
+const OLDT={"shooter": ["шутер", "онлайн шутер", "шутеры на пк", "стрельба с друзьями"], "horror": ["хоррор", "страшные игры", "ужасы", "скримеры", "survival horror"], "indie": ["инди игры", "необычные игры на пк", "новинки инди", "маленькие игры", "indie game"], "rpg": ["экшен", "ролевые игры", "rpg", "прокачка персонажа", "action rpg"], "surv": ["выживание", "игры на выживание", "крафт", "строительство базы", "survival"], "sim": ["симулятор", "игры про работу", "менеджмент", "песочница", "simulator"], "anime": ["аниме игра", "аниме игры на пк", "визуальная новелла", "японские игры", "anime game"], "coop": ["веселые игры", "смешные моменты в играх", "кооперативные игры", "игры с друзьями", "угар"], "br": ["батл рояль", "королевская битва", "battle royale", "последний выживший"]};
+const DICT={'пьяная рулетка':'drunk roulette','незабываемая ночь':'unforgettable night','любовь':'love','до смерти':'to the death','безумие':'madness','ставка':'high stakes','азарт':'thrill','душа':'soul','без правил':'no rules','смерть':'death','страх':'fear','тьма':'darkness','проклятие':'curse','кошмар':'nightmare','страсть':'passion','пьянка':'drinking party','выпивка':'drinks','алкоголь':'alcohol','ночь':'night','кровь':'blood','ярость':'rage','месть':'revenge','тайна':'mystery','ловушка':'trap','обман':'deception','соблазн':'temptation','искушение':'temptation','удача':'luck','риск':'risk','хаос':'chaos','магия':'magic','богиня':'goddess','красотка':'beautiful girl','тянка':'anime girl','казино':'casino','карты':'playing cards','вечеринка':'party','похмелье':'hangover','бар':'bar','проклятый маяк':'cursed lighthouse','русская рулетка':'russian roulette','демоница':'demon girl','демон':'demon','ведьма':'witch','вампир':'vampire','зомби апокалипсис':'zombie apocalypse','бармен':'bartender','приключения':'adventure game','приключение':'adventure game','казуальные игры':'casual game','казуальная игра':'casual game','хоррор':'horror game','ужасы':'horror','выживание':'survival game','шутер':'shooter','новинка':'new game','новинки':'new games','симулятор':'simulator','инди':'indie','инди игры':'indie game','аниме':'anime','аниме игра':'anime game','кооп':'co-op','кооперативные игры':'co-op games','королевская битва':'battle royale','батл рояль':'battle royale','рпг':'rpg','ролевые игры':'rpg','экшен':'action game','стратегия':'strategy game','стратегии':'strategy games','головоломка':'puzzle game','головоломки':'puzzle games','гонки':'racing game','песочница':'sandbox game','открытый мир':'open world','тактический шутер':'tactical shooter','онлайн шутер':'online shooter','страшные игры':'scary games','визуальная новелла':'visual novel','мини игры':'mini games','легкие игры на пк':'easy pc games','расслабляющие игры':'relaxing games','уютные игры':'cozy games','необычные игры':'unusual games','веселые игры':'fun games','игры с друзьями':'games with friends','смешные моменты':'funny moments','платформер':'platformer','соулслайк':'soulslike','рогалик':'roguelike','крафт':'crafting','строительство':'building game','менеджмент':'management game','хардкор':'hardcore','гача':'gacha','ммо':'mmo','мморпг':'mmorpg','файтинг':'fighting game','метроидвания':'metroidvania','детектив':'detective game','квест':'quest game','настолки':'board games','настольные игры':'board games','рулетка':'roulette','карточные игры':'card games','спорт':'sports game','футбол':'football game','гонка':'racing game','зомби':'zombie game','космос':'space game','пиксельные игры':'pixel games','ретро игры':'retro games','кликер':'clicker game','тайкун':'tycoon','мобильные игры':'mobile games','игры на пк':'pc games','бармен':'bartender','повар':'cooking','кулинария':'cooking game','ферма':'farming game','рыбалка':'fishing game','охота':'hunting game','машины':'cars','автомобили':'cars','бар':'bar','ресторан':'restaurant','магазин':'shop','больница':'hospital','полиция':'police','пицца':'pizza','кафе':'cafe','отель':'hotel','школа':'school','тюрьма':'prison','такси':'taxi','грузовик':'truck','поезд':'train','самолет':'airplane','строитель':'construction','механик':'mechanic','вождение':'driving','фермер':'farmer','шахтер':'miner','пират':'pirate','пираты':'pirates','ниндзя':'ninja','рыцарь':'knight','дракон':'dragon','призраки':'ghosts','монстры':'monsters'};
+const SIMW={'бармена':'bartender','повара':'cooking','фермы':'farming','фермера':'farming','механика':'mechanic','такси':'taxi','водителя':'driving','бара':'bar','ресторана':'restaurant','магазина':'shop','больницы':'hospital','полиции':'police','пиццерии':'pizza','кафе':'cafe','отеля':'hotel','школы':'school','тюрьмы':'prison','грузовика':'truck','поезда':'train','самолета':'flight','строителя':'construction','рыбалки':'fishing','охоты':'hunting','шахтера':'mining','вождения':'driving','автосервиса':'car mechanic','заправки':'gas station','курьера':'delivery','супермаркета':'supermarket'};
+function tr(ru){const x=(ru||'').trim().toLowerCase();if(!x)return null;if(DICT[x])return DICT[x];const m=x.match(/^симулятор\s+(\S+)$/);if(m&&SIMW[m[1]])return SIMW[m[1]]+' simulator';return null}
+const GCH={'apex legends':['br','shooter'],fortnite:['br','shooter'],warzone:['br','shooter'],valorant:['shooter'],warframe:['shooter','rpg','coop'],'resident evil':['horror','rpg'],'wuthering waves':['anime','rpg'],cs2:['shooter'],'dota 2':['rpg'],minecraft:['surv','coop'],'gta v':['rpg','coop'],roblox:['coop'],pubg:['br','shooter'],'genshin impact':['anime','rpg'],'escape from tarkov':['shooter','surv'],rust:['surv','shooter'],'dead by daylight':['horror','coop'],'brawl stars':['coop'],'standoff 2':['shooter'],'league of legends':['rpg'],'overwatch 2':['shooter'],'marvel rivals':['shooter'],'elden ring':['rpg'],'lethal company':['horror','coop'],phasmophobia:['horror','coop']};
+let gsel=[];
+{const sv=store.get('yt-gen',null);if(sv&&typeof sv==='object'){for(const k of Object.keys(GEN))if(!(k in sv))delete GEN[k];for(const[k,v]of Object.entries(sv)){if(!v||!v.n)continue;if(v.p){GEN[k]=v;continue}if(Array.isArray(v.t)){if(GEN[k]&&OLDT[k]&&JSON.stringify(OLDT[k])===JSON.stringify(v.t)){GEN[k].n=v.n;continue}GEN[k]={n:v.n,p:v.t.map(x=>[x,tr(x)])}}}}}
+const saveGen=()=>store.set('yt-gen',GEN);
+gsel=gsel.filter(k=>GEN[k]);
+function renderG(){gsel=gsel.filter(k=>GEN[k]);$('#g-gch').innerHTML=Object.entries(GEN).map(([k,v])=>`<span class="chip ${gsel.includes(k)?'on':''}"><button type="button" class="gn" data-gk="${k}" aria-pressed="${gsel.includes(k)}" title="${esc(v.n)}">${esc(v.n)}</button><button type="button" class="ic" data-ge="${k}" aria-label="Изменить ${esc(v.n)}">✎</button><button type="button" class="ic" data-gd="${k}" aria-label="Удалить ${esc(v.n)}">×</button></span>`).join('')}
+let GMEM=store.get('yt-ggen',{});if(!GMEM||typeof GMEM!=='object')GMEM={};
+const gkey=()=>($('#g-game').value||'').trim().toLowerCase();
+function autoG(){const k=gkey();if(!k)return false;const key=ALIAS[k]||k;
+ if(Array.isArray(GMEM[k])){gsel=GMEM[k].filter(x=>GEN[x]);renderG();return true}
+ const my=games.find(x=>x.g.toLowerCase()===k);if(my&&Array.isArray(my.gs)){gsel=my.gs.filter(x=>GEN[x]);renderG();return true}
+ if(GCH[key]){gsel=GCH[key].filter(x=>GEN[x]);renderG();return true}return false}
+function rememberG(){const k=gkey();if(!k)return;GMEM[k]=gsel.slice();store.set('yt-ggen',GMEM);const my=games.find(x=>x.g.toLowerCase()===k);if(my){my.gs=gsel.slice();store.set('yt-games',games)}}
+function genTags(d){const G=d.g,P=preset(G),R=($('#g-ru').value.trim())||(P?P.ru:(G?translit(G):'')),st=d.fmt==='stream',lc=x=>x.toLowerCase();
+ const rw=lc(R).split(' ').filter(Boolean),sh=P?P.sh:(rw.length>2?rw.slice(0,2).join(' '):lc(R))||lc(G);
+ const LAT=new Set(words(G).map(stem)),CYR=new Set(words(R+' '+sh).map(stem));
+ const gl_=d.gsel.filter(k=>GEN[k]).map(k=>GEN[k].p),pairs=[];[...d.about.ph.filter(p=>p.split(' ').length<=2).slice(0,2),...d.about.nn.slice(0,1),...d.about.v.slice(0,2)].forEach(x=>pairs.push([x,tr(x)]));for(let i=0;i<8;i++)gl_.forEach(a=>{if(a[i])pairs.push(a[i])});if(!pairs.length&&P)P.g.forEach(g=>pairs.push([g,tr(g)]));
+ const cnt={},res=[],seen=new Set();let lat=0,cyr=0;
+ const nch=d.chs.length,full_=()=>{const n=res.length+nch,l=tagLen(res.concat(d.chs));return n>=18||(n>=MAXT&&l>=280)};
+ const add=t=>{t=(t||'').replace(/\s+/g,' ').trim();if(!t||full_()||seen.has(lc(t)))return;
+  const st_=[...new Set(words(t).map(stem))];const isL=st_.some(x=>LAT.has(x)),isC=st_.some(x=>CYR.has(x)&&!LAT.has(x));
+  if(isL&&lat>=3)return;if(isC&&cyr>=3)return;
+  if(st_.some(x=>!LAT.has(x)&&!CYR.has(x)&&!SOFT.has(x)&&(cnt[x]||0)>=2))return;
+  if(tagLen(res.concat(t,d.chs))>LIM)return;
+  res.push(t);seen.add(lc(t));if(isL)lat++;if(isC)cyr++;st_.forEach(x=>{if(!LAT.has(x)&&!CYR.has(x))cnt[x]=(cnt[x]||0)+1})};
+ // 1. название: русский блок + английский блок
+ if(R&&lc(R)!==lc(G)){add(lc(R));add(lc(R)+(st?' стрим':' прохождение'))}
+ if(G){add(G);add(G+(st?' stream':' gameplay'))}
+ // 2. пресет игры — пара разных запросов
+ if(P){let k=0;for(const t of P.t){if(k>=2)break;const n=res.length;add(t);if(res.length>n)k++}}
+ // 3. тема и ключевые слова
+ d.kw.forEach(k=>add(lc(k)));
+ // 4. жанры — один раз, без хвостов
+ pairs.forEach(([ru,en])=>{if(ru)add(ru);if(en)add(en)});
+ if(P)P.t.forEach(add);
+ // бренд — всегда
+ d.chs.forEach(c=>{if(!seen.has(lc(c))){res.push(c);seen.add(lc(c))}});
+ return res}
+function renderTitles(list){$('#g-list').innerHTML=list.map((t,i)=>{const n=[...t].length,on=B.title===t;return`<li class="${on?'sel':''}" data-pick="${i}"><span class="t">${esc(t)}</span><span class="acts"><button data-pk="${i}" class="${on?'pri':''}">${on?'Выбрано ✓':'Выбрать'}</button><button data-c="${i}">Копировать</button></span><span class="bar"><i class="${n>60?'long':''}" style="width:${Math.min(100,n/100*100)}%"></i></span><span class="meta">${n} симв.</span></li>`}).join('');renderTitles.cur=list}
+let AIR=null;
+function generate(src){if(src==='user'||src==='game')AIR=null;const d=data();if(AIR&&AIR.cover)d.cover=AIR.cover;setTimeout(renderReady,0);$('#ai-badge').hidden=!AIR;renderTitles(AIR?AIR.titles:genTitles(d));$('#g-desc').value=genDesc(d);const tg=AIR?AIR.tags:genTags(d);curTags=tg;renderTagsSel();$('#g-tlen').textContent=`${tg.length} тегов · ${tagLen(tg)} символов (оптимально 280–400, лимит YouTube 500)`;store.set('yt-form',{gsel,ru:$('#g-ru').value,topic:$('#g-topic').value,game:$('#g-game').value,style:$('#g-style').value})}
+const f=store.get('yt-form',null);if(f){if(Array.isArray(f.gsel))gsel=f.gsel;if(f.ru)$('#g-ru').value=f.ru;$('#g-topic').value=f.topic;$('#g-game').value=f.game;$('#g-style').value=f.style==='fun'?'chill':f.style;if(!$('#g-style').value)$('#g-style').value='hype';0}
+$('#g-go').addEventListener('click',()=>generate('user'));
+let games=store.get('yt-games',null)||['Fortnite','Apex Legends','Warzone','Valorant','Warframe','Resident Evil','Pukey Goddess Shot Trick'].map(g=>({g,r:RU[g.toLowerCase()]||''}));
+function renderChips(){const cur=$('#g-game').value.trim().toLowerCase();$('#g-chips').innerHTML=games.map((x,i)=>`<span class="chip ${x.g.toLowerCase()===cur?'on':''}"><button type="button" data-gi="${i}">${esc(x.g)}</button><button type="button" data-gx="${i}" aria-label="Убрать ${esc(x.g)}">×</button></span>`).join('')+'<button type="button" id="g-addgame">+ Добавить текущую</button>'}
+$('#g-chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.gi){const x=games[b.dataset.gi];$('#g-game').value=x.g;$('#g-ru').value=x.r||translit(x.g);ruAuto=true;lastG=gkey();loadAbout();if(!autoG())gsel=[];renderG();renderChips();generate()}
+ else if(b.dataset.gx){games.splice(b.dataset.gx,1);store.set('yt-games',games);renderChips()}
+ else if(b.id==='g-addgame'){const g=$('#g-game').value.trim();if(!g){toast('Сначала впишите игру');return}const r=$('#g-ru').value.trim();const ex=games.find(x=>x.g.toLowerCase()===g.toLowerCase());if(ex){ex.r=r;ex.gs=gsel.slice()}else games.push({g,r,gs:gsel.slice()});rememberG();store.set('yt-games',games);renderChips();toast('Игра сохранена')}});
+$('#g-game').addEventListener('input',renderChips);
+const LS=store.get('yt-links',{});LK.forEach(k=>{if(LS[k])$('#'+k).value=LS[k]});if(LK.some(k=>LS[k]))$('#g-links').open=false;
+$('#g-links').addEventListener('input',()=>{store.set('yt-links',links());$('#g-desc').value=genDesc(data())});
+let gEdit=null;
+function openGForm(k){gEdit=k||null;$('#gf-name').value=k?GEN[k].n:'';$('#gf-tags').value=k?GEN[k].p.map(x=>x[0]).filter(Boolean).join(', '):'';$('#gf-en').value=k?GEN[k].p.map(x=>x[1]&&x[1]!==tr(x[0])?x[1]:'').join(', ').replace(/^(,\s*)+|(,\s*)+$/g,''):'';gfPrev();$('#g-gform').hidden=false;$('#gf-name').focus()}
+$('#g-gch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='g-gadd'){openGForm();return}
+ if(b.dataset.ge){openGForm(b.dataset.ge);return}
+ if(b.dataset.gd){const k=b.dataset.gd,n=GEN[k].n;delete GEN[k];saveGen();gsel=gsel.filter(x=>x!==k);rememberG();renderG();generate();toast('Жанр «'+n+'» удалён');return}
+ const k=b.dataset.gk;if(!k)return;
+ if(gsel.includes(k))gsel=gsel.filter(x=>x!==k);else{if(gsel.length>=MAXG){toast('Можно выбрать до '+MAXG+' жанров');return}gsel.push(k)}rememberG();renderG();generate()});
+const GAL={shooter:['шутер','шутеры','shooter','fps'],horror:['хоррор','хорроры','ужасы','horror'],indie:['инди','indie'],rpg:['экшен','экшены','экшн','ролевые игры','ролевая игра','rpg','action','экшен rpg'],surv:['выживание','survival'],sim:['симулятор','симуляторы','simulation','simulator'],anime:['аниме','anime','визуальная новелла'],coop:['кооператив','кооп','co-op','кооперативные игры'],br:['королевская битва','батл рояль','батл-рояль','battle royale']};
+const STEAMEN={'азартная':'gambling','азартные игры':'gambling','демоны':'demons','психологический хоррор':'psychological horror','визуальная новелла':'visual novel','рогалик':'roguelike','роглайт':'roguelite','аниме':'anime','казуальная':'casual game','инди':'indie','хоррор':'horror','ужасы':'horror','выживание':'survival','выживание в хорроре':'survival horror','кооператив':'co-op','мультиплеер':'multiplayer','сетевой кооператив':'online co-op','от первого лица':'first-person','от третьего лица':'third-person','сюжетная':'story rich','глубокий сюжет':'story rich','атмосферная':'atmospheric','мрачная':'dark','темное фэнтези':'dark fantasy','тёмное фэнтези':'dark fantasy','фэнтези':'fantasy','научная фантастика':'sci-fi','киберпанк':'cyberpunk','постапокалипсис':'post-apocalyptic','зомби':'zombies','юмор':'funny','комедия':'comedy','милая':'cute','расслабляющая':'relaxing','сложная':'difficult','соулслайк':'soulslike','метроидвания':'metroidvania','платформер':'platformer','головоломка':'puzzle','карточная':'card game','пошаговая':'turn-based','стратегия':'strategy','симулятор':'simulation','строительство':'building','крафтинг':'crafting','песочница':'sandbox','исследование':'exploration','приключение':'adventure','экшен':'action','шутер':'shooter','слэшер':'hack and slash','файтинг':'fighting','ритм':'rhythm','романтика':'romance','симулятор свиданий':'dating sim','несколько концовок':'multiple endings','выбор имеет значение':'choices matter','женщина-протагонист':'female protagonist','загадка':'mystery','мистика':'mystery','детектив':'detective','стелс':'stealth','пиксельная':'pixel graphics','ретро':'retro','короткая':'short','для одного игрока':'singleplayer','королевская битва':'battle royale','лутер-шутер':'looter shooter','гача':'gacha','алкоголь':'alcohol','монстры':'monsters','магия':'magic','готика':'gothic','мифология':'mythology','лавкрафт':'lovecraftian','выбор':'choices matter','интерактивная литература':'interactive fiction','кликер':'clicker','idle':'idle','менеджмент':'management','приключенческие игры':'adventure game','приключения':'adventure game','казуальные игры':'casual game','стратегии':'strategy game','стратегия':'strategy game','гонки':'racing game','спортивные игры':'sports game','спорт':'sports game','массовые многопользовательские':'mmo','ммо':'mmo','бесплатные':'free to play','бесплатно':'free to play','ранний доступ':'early access','головоломки':'puzzle game','платформеры':'platformer','файтинги':'fighting game','песочницы':'sandbox game','открытый мир':'open world','рогалики':'roguelike','карточные игры':'card games','настольные игры':'board games','визуальные новеллы':'visual novel','ритм-игры':'rhythm game','образовательные':'educational game','музыкальные':'music game','семейные':'family game','пошаговые стратегии':'turn-based strategy','стратегии в реальном времени':'rts','градостроительство':'city builder','менеджмент':'management game','для одного игрока':'singleplayer','для нескольких игроков':'multiplayer','сюжетные игры':'story rich','атмосферные':'atmospheric','пиксельная графика':'pixel graphics','2d':'2d game','3d':'3d game','юмор':'funny game','милые':'cute game','уютные':'cozy game','психологический хоррор':'psychological horror'};
+const gnorm=x=>x.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}\s-]/gu,' ').replace(/-/g,' ').replace(/\s+/g,' ').trim();
+const gstems=x=>gnorm(x).split(' ').filter(w=>w&&w!=='игры'&&w!=='игра').map(stem).sort().join(' ');
+function findChip(name){const n=gnorm(name),st=gstems(name);
+ for(const[k,a]of Object.entries(GAL))if(GEN[k]&&a.some(x=>gnorm(x)===n||gstems(x)===st))return k;
+ for(const[k,v]of Object.entries(GEN)){if(gnorm(v.n)===n||(st&&gstems(v.n)===st))return k;if(v.p&&v.p.some(([r])=>r&&gnorm(r)===n))return k}
+ return null}
+const MAXG=10;
+function steamSplit(raw){return[...new Set((raw||'').replace(/^\s*(жанры?|genres?|теги|tags|метки)\s*:\s*/i,'').replace(/(\p{Ll})(\p{Lu}\p{Ll})/gu,'$1\n$2').split(/[,;\t\n\r|•·+]+/).map(x=>x.trim()).filter(x=>x&&x.length>1))]}
+function importSteam(src){const raw=typeof src==='string'?src:$('#g-steam').value;if(!raw.trim())return;
+ const items=steamSplit(raw);
+ let made=0;const keys=[];
+ for(const it of items){let k=findChip(it);
+  if(!k){const lc=gnorm(it),en=STEAMEN[lc]||tr(lc);k='c'+Date.now()+Math.floor(Math.random()*1e4);GEN[k]={n:it[0].toUpperCase()+it.slice(1),p:[[lc,en||null]]};made++}
+  if(!keys.includes(k))keys.push(k)}
+ const imp=keys.slice(0,MAXG);gsel=imp.concat(gsel.filter(k=>!imp.includes(k))).slice(0,MAXG);const added=imp.length,skipped=keys.length-imp.length;
+ saveGen();rememberG();renderG();generate();$('#g-steam').value='';
+ toast(`Жанров включено: ${added}`+(made?`, новых кнопок: ${made}`:'')+(skipped?`, не влезло (макс. ${MAXG}): ${skipped}`:''))}
+$('#g-steam-go').addEventListener('click',importSteam);
+$('#g-steam').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();importSteam()}});
+$('#g-steam').addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text');if(!t)return;e.preventDefault();const el=e.target,ins=steamSplit(t).join(', '),a=el.selectionStart??el.value.length,b=el.selectionEnd??el.value.length;let pre=el.value.slice(0,a),post=el.value.slice(b);if(pre.trim()&&!/,\s*$/.test(pre))pre=pre.replace(/\s*$/,', ');if(post.trim()&&!/^\s*,/.test(post))post=', '+post.replace(/^\s*/,'');el.value=pre+ins+post;const c=(pre+ins).length;el.setSelectionRange(c,c)});
+$('#gf-cancel').addEventListener('click',()=>{$('#g-gform').hidden=true});
+function gfPairs(){const sp=v=>v.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);const ru=[...new Set(sp($('#gf-tags').value))],en=sp($('#gf-en').value);
+ const p=ru.map((r,i)=>[r,en[i]||tr(r)]);en.slice(ru.length).forEach(e=>p.push([null,e]));return p}
+function gfPrev(){const p=gfPairs();$('#gf-prev').textContent=p.length?'Пары: '+p.map(([r,e])=>(r||'—')+' → '+(e||'без перевода')).join(' · '):''}
+$('#gf-tags').addEventListener('input',gfPrev);$('#gf-en').addEventListener('input',gfPrev);
+$('#gf-save').addEventListener('click',()=>{const n=$('#gf-name').value.trim(),p=gfPairs();
+ if(!n){$('#gf-name').focus();toast('Впишите название');return}if(!p.length){$('#gf-tags').focus();toast('Добавьте хотя бы один тег');return}
+ if(gEdit&&GEN[gEdit]){GEN[gEdit]={n,p}}else{const k='c'+Date.now();GEN[k]={n,p};if(gsel.length<MAXG)gsel.push(k);rememberG()}
+ saveGen();$('#g-gform').hidden=true;renderG();generate();toast('Жанр сохранён')});
+let lastG=gkey();
+function gameChanged(force){const k=gkey();if(k===lastG&&!force)return;lastG=k;AIR=null;loadAbout();if(!autoG()){gsel=[];renderG()}generate()}
+$('#g-ents').addEventListener('click',e=>{const b=e.target.closest('[data-en]');if(!b)return;const k=gkey(),w=showEnts.cur[b.dataset.en];if(!k){toast('Сначала выберите игру');return}
+ const a=new Set(GOFF[k]||[]);a.has(w)?a.delete(w):a.add(w);if(a.size)GOFF[k]=[...a];else delete GOFF[k];store.set('yt-goff',GOFF);showEnts();generate()});
+let abT;$('#g-about').addEventListener('input',()=>{const k=gkey();if(k){const v=$('#g-about').value.trim();if(v)GABOUT[k]=v;else delete GABOUT[k];store.set('yt-gabout',GABOUT)}showEnts();clearTimeout(abT);abT=setTimeout(generate,400)});
+$('#g-game').addEventListener('change',()=>gameChanged());
+$('#g-game').addEventListener('input',()=>{const k=gkey();if(GMEM[k]||games.some(x=>x.g.toLowerCase()===k)||GCH[ALIAS[k]||k])gameChanged()});
+$('#gf').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();generate()}});
+$('#g-style').addEventListener('change',generate);
+const TR=[['igh','ай'],['tion','шн'],['sch','ш'],['sh','ш'],['ch','ч'],['th','т'],['ph','ф'],['ck','к'],['qu','кв'],['oo','у'],['ee','и'],['ea','и'],['ou','ау'],['ay','ей'],['ey','ей'],['ai','ей'],['oy','ой'],['kh','х'],['zh','ж'],['ts','ц'],['ya','я'],['yu','ю'],['yo','ё']];
+const TS={a:'а',b:'б',c:'к',d:'д',e:'е',f:'ф',g:'г',h:'х',i:'и',j:'дж',k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'к',r:'р',s:'с',t:'т',u:'у',v:'в',w:'у',x:'кс',y:'и',z:'з'};
+function translit(name){const known=RU[name.trim().toLowerCase()];if(known)return known;
+ return name.trim().split(/\s+/).map(w=>{if(!/[a-z]/i.test(w))return w;let x=w.toLowerCase(),o='';
+  if(x.length>3&&/[^aeiou]e$/.test(x))x=x.slice(0,-1);
+  for(let i=0;i<x.length;){const tr=TR.find(([a])=>x.startsWith(a,i));if(tr){o+=tr[1];i+=tr[0].length;continue}
+   const c=x[i],n=x[i+1]||'';
+   if(c==='e'&&i===0)o+='э';else if(c==='c'&&/[eiy]/.test(n))o+='с';else if(c==='y'&&i===0)o+='й';else if(c==='y'&&/[aeiou]/.test(x[i-1]||''))o+='й';else o+=TS[c]??c;i++}
+  o=o.replace(/(.)\1+/g,(m,c)=>/[сднлмт]/.test(c)?m.slice(0,2):c);
+  return o[0].toUpperCase()+o.slice(1)}).join(' ')}
+let ruAuto=!$('#g-ru').value.trim();
+$('#g-ru').addEventListener('input',()=>{ruAuto=!$('#g-ru').value.trim()});
+$('#g-game').addEventListener('input',()=>{if(ruAuto)$('#g-ru').value=$('#g-game').value.trim()?translit($('#g-game').value):''});
+$('#g-game').addEventListener('change',()=>{if(ruAuto||!$('#g-ru').value.trim()){$('#g-ru').value=translit($('#g-game').value);ruAuto=true}});
+$('#g-more2').addEventListener('click',()=>$('#g-more').click());
+$('#g-more').addEventListener('click',()=>{if(AIR){AIR=null;generate()}else renderTitles(genTitles(data()))});
+$('#g-list').addEventListener('click',e=>{const t=renderTitles.cur,b=e.target.closest('button'),li=e.target.closest('li[data-pick]');if(b&&b.dataset.c){copy(t[b.dataset.c],b);return}if(!li)return;const v=t[li.dataset.pick];B.title=B.title===v?'':v;saveB();renderTitles(t);renderReady();if(B.title)toast('Название выбрано — оно во вкладке «Готово к стриму»');});
+$('#c-game').addEventListener('click',()=>{const g=$('#g-game').value.trim();g?copy(g,$('#c-game')):toast('Сначала впишите игру')});
+$('#c-desc').addEventListener('click',e=>copy($('#g-desc').value,e.currentTarget));
+$('#c-tags').addEventListener('click',()=>{B.ex=[];saveB();renderTagsSel();renderReady();toast('Все теги в сборке')});
+/* ИИ: Google Gemini */
+const AIK={get key(){return store.get('ai-key','')},set key(v){store.set('ai-key',v)},get model(){return store.get('ai-model','')},set model(v){store.set('ai-model',v)}};
+const GAPI='https://generativelanguage.googleapis.com/v1beta/';
+const aiSt=(t,bad)=>{const e=$('#ai-st');e.textContent=t||'';e.style.color=bad?'var(--red)':''};
+async function aiModels(key){const r=await fetch(GAPI+'models?pageSize=200',{headers:{'x-goog-api-key':key}});if(!r.ok)throw aiErr(r.status,await r.text());const j=await r.json();
+ const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,'')).filter(n=>/gemini/.test(n)&&!/(image|tts|audio|live|embed|vision|thinking-exp|learnlm|robotics|computer)/.test(n));
+ const ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
+ const score=n=>(/flash/.test(n)?100:0)+(/lite/.test(n)?-20:0)+(/pro/.test(n)?-40:0)+(/preview|exp/.test(n)?-5:0)+(/latest/.test(n)?3:0)+ver(n);
+ return ok.sort((a,b)=>score(b)-score(a))}
+function aiErr(code,txt){let m='';try{m=JSON.parse(txt).error.message}catch(e){}
+ const msg=code===400&&/key/i.test(m)?'Ключ не подошёл — проверь, что скопирован целиком':code===403?'Доступ запрещён: ключ отключён или API не включён':code===429?'Лимит бесплатных запросов исчерпан, попробуй через минуту':code===404?'Модель не найдена — нажми «Проверить» ещё раз':'Ошибка Gemini '+code+(m?': '+m:'');const e=new Error(msg);e.code=code;return e}
+function renderModels(list,cur){$('#ai-model').innerHTML=list.length?list.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join(''):'<option value="">Нет подходящих моделей</option>'}
+$('#ai-key').value=AIK.key;if(AIK.model)renderModels([AIK.model],AIK.model);
+if(!AIK.key)aiSt('Чтобы включить ИИ, вставь бесплатный ключ Gemini в «Настройки ИИ».');
+$('#ai-key').addEventListener('change',()=>{AIK.key=$('#ai-key').value.trim()});
+$('#ai-model').addEventListener('change',()=>{AIK.model=$('#ai-model').value});
+$('#ai-check').addEventListener('click',async e=>{const b=e.currentTarget,key=$('#ai-key').value.trim();if(!key){toast('Вставь ключ');return}AIK.key=key;b.classList.add('busy');aiSt('Проверяю ключ…');
+ try{const l=await aiModels(key);const cur=l.includes(AIK.model)?AIK.model:l[0]||'';AIK.model=cur;renderModels(l,cur);aiSt(cur?'Ключ работает ✓ Модель: '+cur:'Ключ работает, но подходящих моделей нет',!cur)}
+ catch(err){aiSt(err.code?err.message:'Нет связи с Google. Если открыто на claude.ai — ИИ работает только в версии с GitHub или файла.',true)}finally{b.classList.remove('busy')}});
+function aiContext(){const d=data(),E=d.about,gn=gsel.filter(k=>GEN[k]);
+ return{game:d.g,game_ru:$('#g-ru').value.trim(),topic:d.T,style:STN[d.st]||d.st,genres:gn.map(k=>({name:GEN[k].n,tags:(GEN[k].p||[]).flat().filter(Boolean).slice(0,6)})),
+  images:entList(E).filter(x=>!offSet().has(x)),about:$('#g-about').value.trim().slice(0,900),channel:CH_NAME,avoid_titles:(renderTitles.cur||[]).slice(0,8)}}
+const AISYS=`Ты — помощник русскоязычного стримера YouTube. По данным о стриме придумай:
+1) titles — 8 названий прямого эфира на русском. Каждое строго от 45 до 60 символов. Живой голос стримера: интрига, вопрос, реакция, вызов, лаконичный поисковый вариант — все 8 по разным формулам. В каждом есть название игры (если оно длиннее 18 символов, можно сократить до первых двух слов или дать русское). Используй разные образы из images, не одни и те же. Учитывай жанры и стиль (Хайп — энергия и «!», Чилл — спокойно, Кликбейт — интрига и капс одного-двух слов, Челлендж — вызов, Гайд — польза, Новости — новизна). Шутерные клише («тащим катки», «1 против всех», «рейтинг») — только если среди жанров есть шутер или батл-рояль. Без хвостов «стрим на русском», «прямой эфир». Не повторяй avoid_titles.
+2) teaser — 1–2 коротких предложения-анонса о сути игры своими словами (не копируй about дословно), без темы стрима.
+3) tags — 12–16 тегов для YouTube: пары «русский + английский аналог», название игры латиницей и по-русски не больше чем в 3 тегах каждое, жанры и образы, без темы стрима, без решёток, суммарно 250–380 символов. Ник канала не добавляй.
+4) cover — заголовок для обложки: 2–3 слова, ударно, можно с «?!».
+Ответ — только JSON: {"titles":[...],"teaser":"...","tags":[...],"cover":"..."}`;
+async function aiGenerate(btn){const key=AIK.key;if(!key){$('#ai-set').open=true;$('#ai-key').focus();aiSt('Сначала вставь ключ Gemini и нажми «Проверить».',true);return}
+ if(!$('#g-game').value.trim()){toast('Впиши игру');return}
+ let model=AIK.model;btn&&btn.classList.add('busy');aiSt('✨ ИИ думает…');
+ try{if(!model){const l=await aiModels(key);model=l[0];AIK.model=model;renderModels(l,model)}
+  const body={systemInstruction:{parts:[{text:AISYS}]},contents:[{role:'user',parts:[{text:JSON.stringify(aiContext())}]}],generationConfig:{temperature:1,responseMimeType:'application/json'}};
+  const r=await fetch(GAPI+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+  if(!r.ok)throw aiErr(r.status,await r.text());
+  const j=await r.json(),txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/^```(json)?|```$/g,'').trim();
+  let o;try{o=JSON.parse(txt)}catch(e){const m=txt.match(/\{[\s\S]*\}/);o=m?JSON.parse(m[0]):null}
+  if(!o||!Array.isArray(o.titles))throw new Error('ИИ ответил непонятно, попробуй ещё раз');
+  const L=x=>[...x].length;
+  const titles=[...new Set(o.titles.map(t=>String(t).replace(/\s+/g,' ').trim()).filter(t=>L(t)>=20&&L(t)<=70))].slice(0,8);
+  if(!titles.length)throw new Error('ИИ не прислал названий, попробуй ещё раз');
+  const tags=[];for(const t of (o.tags||[]).map(t=>String(t).replace(/^#/,'').replace(/\s+/g,' ').trim()).filter(Boolean)){if(tags.some(x=>x.toLowerCase()===t.toLowerCase()))continue;if(tagLen(tags.concat(t,CH_TAGS))>400)break;tags.push(t)}
+  CH_TAGS.forEach(c=>{if(!tags.some(x=>x.toLowerCase()===c.toLowerCase()))tags.push(c)});
+  AIR={titles,teaser:o.teaser?String(o.teaser).trim():'',tags,cover:o.cover?String(o.cover).trim().replace(/^[«"]|[»"]$/g,''):''};
+  generate();aiSt('✨ Готово: '+model)}
+ catch(err){aiSt(err.message||'Не удалось получить ответ ИИ',true);if(!err.code&&/fetch/i.test(String(err)))aiSt('Нет связи с Google. На claude.ai ИИ не работает — открой версию с GitHub.',true)}
+ finally{btn&&btn.classList.remove('busy')}}
+$('#g-ai').addEventListener('click',e=>aiGenerate(e.currentTarget));
+$('#g-ai2').addEventListener('click',e=>aiGenerate(e.currentTarget));
+/* компрессор обложки */
+const MB=1024*1024,LIMIT=1.8*MB;let outBlob=null,outURL=null;
+const fmtSize=n=>n>=MB?(n/MB).toFixed(1).replace('.',',')+' МБ':Math.round(n/1024)+' КБ';
+const toBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q));
+async function loadImg(file){if(window.createImageBitmap){try{return await createImageBitmap(file)}catch(e){}}
+ return await new Promise((res,rej)=>{const u=URL.createObjectURL(file),i=new Image();i.onload=()=>{res(i)};i.onerror=()=>rej(new Error('img'));i.src=u})}
+async function compress(file){if(!file||!/^image\//.test(file.type)){toast('Это не картинка');return}
+ $('#r-droptxt').textContent='Сжимаю…';
+ try{const img=await loadImg(file),sw=img.width,sh=img.height;
+  let tw=sw>=1920?1920:1280,th=tw/16*9;let blob=null,q=0.92;
+  for(const W of tw===1920?[1920,1280]:[1280]){const H=W/16*9,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+   x.fillStyle='#000';x.fillRect(0,0,W,H);x.imageSmoothingQuality='high';
+   const k=Math.max(W/sw,H/sh),dw=sw*k,dh=sh*k;x.drawImage(img,(W-dw)/2,(H-dh)/2,dw,dh);
+   for(q=0.92;q>=0.5;q-=0.06){blob=await toBlob(c,q);if(blob&&blob.size<LIMIT)break}
+   tw=W;th=H;if(blob&&blob.size<LIMIT)break}
+  if(!blob){toast('Не удалось сжать картинку');return}
+  outBlob=blob;if(outURL)URL.revokeObjectURL(outURL);outURL=URL.createObjectURL(blob);$('#r-prev').src=outURL;
+  const crop=Math.abs(sw/sh-16/9)>0.02?' · обрезано до 16:9':'';
+  $('#r-stat').textContent=`Было: ${fmtSize(file.size)} (${sw}×${sh}) → Стало: ${fmtSize(blob.size)} (${tw}×${th}, JPEG ${Math.round(q*100)}%)${crop} ✓`;
+  $('#r-out').hidden=false;$('#r-droptxt').textContent='Заменить: перетащи другую обложку, выбери файл или нажми Ctrl+V'}
+ catch(e){toast('Не удалось открыть картинку');$('#r-droptxt').textContent='Перетащи обложку сюда, выбери файл или нажми Ctrl+V'}}
+$('#r-file').addEventListener('change',e=>{compress(e.target.files[0]);e.target.value=''});
+['dragenter','dragover'].forEach(t=>$('#r-drop').addEventListener(t,e=>{e.preventDefault();$('#r-drop').classList.add('over')}));
+['dragleave','drop'].forEach(t=>$('#r-drop').addEventListener(t,e=>{e.preventDefault();$('#r-drop').classList.remove('over')}));
+$('#r-drop').addEventListener('drop',e=>{const f=[...(e.dataTransfer?.files||[])].find(f=>/^image\//.test(f.type));f?compress(f):toast('Перетащи файл картинки')});
+$('#r-drop').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#r-file').click()}});
+document.addEventListener('paste',e=>{if($('#v-plan').hidden)return;const it=[...(e.clipboardData?.items||[])].find(i=>/^image\//.test(i.type));if(!it)return;e.preventDefault();compress(it.getAsFile())});
+let dlCap=null;(async()=>{try{if(window.claude&&claude.use)dlCap=await claude.use('downloads')}catch(e){}})();
+$('#r-dl').addEventListener('click',async()=>{if(!outBlob)return;const name='oblozhka-'+(gkey()||'stream').replace(/[^a-z0-9а-яё]+/gi,'-').replace(/^-|-$/g,'').slice(0,40)+'.jpg';
+ if(dlCap){try{await dlCap.save({filename:name,data:outBlob});toast('Обложка сохранена')}catch(e){const c=e&&e.code;toast(c==='declined'?'Сохранение отменено':c==='rate_limited'?'Подожди секунду и нажми ещё раз':'Скачать здесь не получилось — открой файл приложения на компьютере')}return}
+ const a=document.createElement('a');a.href=outURL;a.download=name;document.body.appendChild(a);a.click();a.remove()});
+/* сборка к стриму */
+let B=store.get('yt-build',null)||{};B.shorts=Array.isArray(B.shorts)?B.shorts:[];B.ex=Array.isArray(B.ex)?B.ex:[];B.title=B.title||'';
+const saveB=()=>store.set('yt-build',B);
+let curTags=[];
+const MOOD={hype:['энергично, взрывная динамика, высокий контраст','energetic, explosive action, high contrast'],chill:['уютно и спокойно, тёплый мягкий свет','cozy and calm, warm soft lighting'],bait:['шок и драма, преувеличенные эмоции, удивлённое лицо','shocked dramatic expression, exaggerated emotions'],chal:['напряжённо и решительно, азарт борьбы','intense and determined, competitive tension'],guide:['чисто и понятно, акцент на главном','clean, clear focal point'],news:['свежо и ярко, ощущение новинки','fresh and bold, brand-new feel']};
+const STN={hype:'Хайп',chill:'Чилл',bait:'Кликбейт',chal:'Челлендж',guide:'Гайд',news:'Новости'};
+function thumbData(){const d=data(),E=d.about,ents=entList(E).filter(x=>!offSet().has(x)).slice(0,6),gn=gsel.filter(k=>GEN[k]);
+ return{game:d.g||'игра',topic:$('#g-topic').value.trim(),ents,genRu:gn.map(k=>GEN[k].n),genEn:gn.map(k=>{const p=(GEN[k].p||[]).find(x=>x[1]);return p?p[1]:tr(GEN[k].n.toLowerCase())||GEN[k].n}),st:d.st,first:E.first||''}}
+function thumbHead(t){if(AIR&&AIR.cover)return AIR.cover.toUpperCase();const pun={hype:'?!',bait:'?!',chal:'!',news:'!'}[t.st]||'';
+ const tw=t.topic.replace(/[^\p{L}\p{N}\s-]/gu,' ').split(/\s+/).filter(Boolean),tm=tw.filter(w=>w.length>2&&!ASTOP.has(w.toLowerCase()));
+ let h='';if(tw.length&&tw.length<=3)h=tw.join(' ');else if(tm.length)h=tm.slice(0,3).join(' ');
+ if(!h||[...h].length>22){const e=t.ents.find(x=>x.split(' ').length<=3&&!/^(до|без|ради|с) /.test(x))||t.ents[0];if(e)h=e}
+ if(!h)h=t.game.split(/\s+/).slice(0,2).join(' ');return h.toUpperCase()+pun}
+function thumbPrompt(lang){const t=thumbData(),m=MOOD[t.st]||MOOD.hype,H=thumbHead(t);
+ if(lang==='en'){const im=t.ents.map(x=>tr(x)).filter(Boolean);return['YouTube live stream thumbnail, 16:9, 1280x720.',`Game: ${t.game}.`,t.genEn.length?`Genres: ${t.genEn.join(', ')}.`:'',im.length?`Key imagery: ${im.join(', ')}.`:'',t.topic?`Stream topic (in Russian): "${t.topic}".`:'',`Mood: ${m[1]}.`,'Close-up of an original character or the main action, expressive face, strong silhouette.','Vivid saturated colors, dramatic lighting, simple uncluttered background, high detail.','Light, optimized composition with clean colors.','Character and action on the left side of the frame.',`On the right side, a huge bold 3D title text with a thick outline and drop shadow, highly contrasting with the background, written exactly in Russian Cyrillic: «${H}». Spell it exactly as given, no other text or logos.`].filter(Boolean).join('\n')}
+ return['Обложка (миниатюра) для прямого эфира на YouTube, формат 16:9, 1280×720.',`Игра: ${t.game}.`,t.genRu.length?`Жанры: ${t.genRu.join(', ')}.`:'',t.ents.length?`Ключевые образы: ${t.ents.join(', ')}.`:'',t.topic?`Тема стрима: «${t.topic}».`:'',`Настроение: ${m[0]}.`,'Крупный план оригинального персонажа или главного действия, выразительное лицо, чёткий силуэт.','Сочные насыщенные цвета, драматичный свет, простой фон без мелких деталей.','Лёгкая оптимизированная композиция с чистыми цветами.','Персонаж и действие — в левой части кадра.',`Текст на обложке справа крупным жирным объёмным 3D-шрифтом с толстой обводкой и тенью, контрастный к фону, написать точно: «${H}». Без других надписей и логотипов.`].filter(Boolean).join('\n')}
+function allSummary(){const t=thumbData();return[`Название стрима: ${$('#r-title').value||'(не выбрано)'}`,`Игра: ${t.game}`,t.topic?`Тема: ${t.topic}`:'',t.genRu.length?`Жанры: ${t.genRu.join(', ')}`:'',t.ents.length?`Образы: ${t.ents.join(', ')}`:'',`Стиль: ${STN[t.st]||t.st}`,'','Описание:',$('#r-desc').value,'','Предложи 5 идей для обложки (миниатюры) этого стрима на YouTube: что изобразить, какие цвета и эмоции, короткая надпись на 2–4 слова для каждой.'].filter((x,i,a)=>x!==''||a[i-1]!=='').join('\n')}
+function renderReady(){const L=x=>[...x].length;
+ if(document.activeElement!==$('#r-title'))$('#r-title').value=B.title;
+ const tl=L($('#r-title').value);$('#r-tlen').textContent=tl?tl+' симв.':'';
+ if(document.activeElement!==$('#r-desc'))$('#r-desc').value=$('#g-desc').value;
+ const tg=curTags.filter(t=>!B.ex.includes(t.toLowerCase()));$('#r-tags').textContent=tg.join(', ')||'—';$('#r-tcnt').textContent=tg.length?`${tg.length} · ${tagLen(tg)} симв.`:'';
+ $('#r-game').textContent=$('#g-game').value.trim()||'—';
+ const lg=B.lang==='en'?'en':'ru';document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lang===lg));if(document.activeElement!==$('#r-thumb'))$('#r-thumb').value=thumbPrompt(lg);
+ $('#t-dot').hidden=!B.title}
+$('#v-plan').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.rc){const v={title:$('#r-title').value,desc:$('#r-desc').value,tags:$('#r-tags').textContent.replace(/^—$/,''),game:$('#r-game').textContent.replace(/^—$/,''),thumb:$('#r-thumb').value,all:allSummary()}[b.dataset.rc];v?copy(v,b):toast('Пока пусто')}
+ if(b.dataset.lang){B.lang=b.dataset.lang;saveB();renderReady();return}
+ if(b.id==='r-clear'){B={title:'',shorts:[],ex:[],lang:B.lang};saveB();renderTitles(renderTitles.cur);renderTagsSel();renderReady();toast('Сборка очищена')}});
+$('#r-title').addEventListener('input',()=>{B.title=$('#r-title').value;saveB();$('#r-tlen').textContent=[...B.title].length+' симв.';$('#t-dot').hidden=!B.title;renderTitles(renderTitles.cur)});
+$('#g-desc').addEventListener('input',renderReady);
+function renderTagsSel(){$('#g-tags').innerHTML=curTags.map((t,i)=>`<button type="button" class="tg ${B.ex.includes(t.toLowerCase())?'off':''}" data-ti="${i}" aria-pressed="${!B.ex.includes(t.toLowerCase())}">${esc(t)}</button>`).join('')}
+function renderShortsSel(){}
+$('#g-tags').addEventListener('click',e=>{const b=e.target.closest('[data-ti]');if(!b)return;const k=curTags[b.dataset.ti].toLowerCase();B.ex=B.ex.includes(k)?B.ex.filter(x=>x!==k):B.ex.concat(k);saveB();renderTagsSel();renderReady()});
+if(!$('#g-ru').value.trim()&&$('#g-game').value.trim()){$('#g-ru').value=translit($('#g-game').value);ruAuto=true}
+loadAbout();renderG();renderChips();generate();
+renderReady();
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude/.test(location.hostname)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
+
+}
+</script>
+</body>
+</html>
