@@ -100,18 +100,7 @@ textarea{min-height:260px;resize:vertical;line-height:1.5}
 .chip button{min-height:36px;border:0;border-radius:0;padding:0 12px;font-size:14px}
 .chip button+button{padding:0 10px;color:var(--mut)}
 .chip.on,.chip.on button{background:var(--red);color:#fff}
-#g-gch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-#g-gch .chip{display:flex;border-radius:10px;background:var(--soft)}
-#g-gch .chip button{background:transparent}
-#g-gch .chip button{min-height:38px;font-size:14px}
-#g-gch .gn{flex:1;text-align:left;padding:6px 6px 6px 12px;line-height:1.2;overflow-wrap:anywhere}
-#g-gch .chip button.ic{flex:none;padding:0 6px;font-size:13px}
-@media(hover:hover){#g-gch .ic{display:none}#g-gch .chip:hover .ic,#g-gch .chip:focus-within .ic{display:block}}
-#g-gch .chip.on,#g-gch .chip.on button{background:var(--red);color:#fff}
-#g-gch .chip button.ic{padding:0 8px;color:var(--mut)}
-#g-gch .chip.on button.ic{color:#fff}
-#g-gadd{min-height:36px;border-radius:999px;font-size:14px;border-style:dashed}
-.steam{margin-top:10px}
+@media(hover:hover){.steam{margin-top:10px}
 .gtop{margin:4px 0 8px}
 #g-ai{background:linear-gradient(135deg,#ff0033,#ff7a00);border:0;color:#fff}
 .aist{white-space:normal;margin:0 0 4px;min-height:1em}.aihint{white-space:normal}
@@ -150,19 +139,9 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <select id="g-style"><option value="hype">Хайп</option><option value="chill">Чилл</option><option value="bait">Кликбейт</option><option value="chal">Челлендж</option><option value="guide">Гайд</option><option value="news">Новости</option></select>
 <label for="g-ru">Игра по-русски (подставляется сама, можно исправить)</label>
 <input id="g-ru" placeholder="Впишите игру выше">
-<label>Жанр (до 10, для известных игр выбирается сам)</label>
-<div class="chips" id="g-gch"></div>
-<div class="inrow steam"><input id="g-steam" aria-label="Импорт жанров из Steam" placeholder="Вставь жанры из Steam (через запятую)..."><button type="button" id="g-steam-go">Добавить</button></div>
 <label for="g-about">Суть / описание игры (из Steam)</label>
 <textarea id="g-about" class="about" placeholder="Вставь краткое описание игры со страницы Steam"></textarea>
 <div class="ents tags" id="g-ents"></div>
-<div id="g-gform" class="gform" hidden>
-<label for="gf-name">Название кнопки</label><input id="gf-name" maxlength="30" placeholder="Казуальные игры">
-<label for="gf-tags">Теги на русском (через запятую)</label><textarea id="gf-tags" placeholder="казуальные игры, легкие игры на пк, расслабляющие игры, мини игры"></textarea>
-<label for="gf-en">Теги на английском (необязательно: если пусто, подставятся из словаря)</label><textarea id="gf-en" placeholder="casual game, easy pc games, relaxing games, mini games"></textarea>
-<p class="meta" id="gf-prev"></p>
-<div class="tools"><button type="button" class="pri" id="gf-save">Сохранить</button><button type="button" id="gf-cancel">Отмена</button></div>
-</div>
 <details id="g-links"><summary>Мои ссылки</summary>
 <label for="l-tg">Telegram</label><input id="l-tg" placeholder="https://t.me/...">
 <label for="l-ig">Instagram</label><input id="l-ig" placeholder="https://instagram.com/...">
@@ -440,9 +419,8 @@ function tr(ru){const x=(ru||'').trim().toLowerCase();if(!x)return null;if(DICT[
 const GCH={'apex legends':['br','shooter'],fortnite:['br','shooter'],warzone:['br','shooter'],valorant:['shooter'],warframe:['shooter','rpg','coop'],'resident evil':['horror','rpg'],'wuthering waves':['anime','rpg'],cs2:['shooter'],'dota 2':['rpg'],minecraft:['surv','coop'],'gta v':['rpg','coop'],roblox:['coop'],pubg:['br','shooter'],'genshin impact':['anime','rpg'],'escape from tarkov':['shooter','surv'],rust:['surv','shooter'],'dead by daylight':['horror','coop'],'brawl stars':['coop'],'standoff 2':['shooter'],'league of legends':['rpg'],'overwatch 2':['shooter'],'marvel rivals':['shooter'],'elden ring':['rpg'],'lethal company':['horror','coop'],phasmophobia:['horror','coop']};
 let gsel=[];
 {const sv=store.get('yt-gen',null);if(sv&&typeof sv==='object'){for(const k of Object.keys(GEN))if(!(k in sv))delete GEN[k];for(const[k,v]of Object.entries(sv)){if(!v||!v.n)continue;if(v.p){GEN[k]=v;continue}if(Array.isArray(v.t)){if(GEN[k]&&OLDT[k]&&JSON.stringify(OLDT[k])===JSON.stringify(v.t)){GEN[k].n=v.n;continue}GEN[k]={n:v.n,p:v.t.map(x=>[x,tr(x)])}}}}}
-const saveGen=()=>store.set('yt-gen',GEN);
 gsel=gsel.filter(k=>GEN[k]);
-function renderG(){gsel=gsel.filter(k=>GEN[k]);$('#g-gch').innerHTML=Object.entries(GEN).map(([k,v])=>`<span class="chip ${gsel.includes(k)?'on':''}"><button type="button" class="gn" data-gk="${k}" aria-pressed="${gsel.includes(k)}" title="${esc(v.n)}">${esc(v.n)}</button><button type="button" class="ic" data-ge="${k}" aria-label="Изменить ${esc(v.n)}">✎</button><button type="button" class="ic" data-gd="${k}" aria-label="Удалить ${esc(v.n)}">×</button></span>`).join('')}
+function renderG(){gsel=gsel.filter(k=>GEN[k])}
 let GMEM=store.get('yt-ggen',{});if(!GMEM||typeof GMEM!=='object')GMEM={};
 const gkey=()=>($('#g-game').value||'').trim().toLowerCase();
 function autoG(){const k=gkey();if(!k)return false;const key=ALIAS[k]||k;
@@ -488,45 +466,7 @@ $('#g-chips').addEventListener('click',e=>{const b=e.target.closest('button');if
 $('#g-game').addEventListener('input',renderChips);
 const LS=store.get('yt-links',{});LK.forEach(k=>{if(LS[k])$('#'+k).value=LS[k]});if(LK.some(k=>LS[k]))$('#g-links').open=false;
 $('#g-links').addEventListener('input',()=>{store.set('yt-links',links());$('#g-desc').value=genDesc(data())});
-let gEdit=null;
-function openGForm(k){gEdit=k||null;$('#gf-name').value=k?GEN[k].n:'';$('#gf-tags').value=k?GEN[k].p.map(x=>x[0]).filter(Boolean).join(', '):'';$('#gf-en').value=k?GEN[k].p.map(x=>x[1]&&x[1]!==tr(x[0])?x[1]:'').join(', ').replace(/^(,\s*)+|(,\s*)+$/g,''):'';gfPrev();$('#g-gform').hidden=false;$('#gf-name').focus()}
-$('#g-gch').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.id==='g-gadd'){openGForm();return}
- if(b.dataset.ge){openGForm(b.dataset.ge);return}
- if(b.dataset.gd){const k=b.dataset.gd,n=GEN[k].n;delete GEN[k];saveGen();gsel=gsel.filter(x=>x!==k);rememberG();renderG();generate();toast('Жанр «'+n+'» удалён');return}
- const k=b.dataset.gk;if(!k)return;
- if(gsel.includes(k))gsel=gsel.filter(x=>x!==k);else{if(gsel.length>=MAXG){toast('Можно выбрать до '+MAXG+' жанров');return}gsel.push(k)}rememberG();renderG();generate()});
-const GAL={shooter:['шутер','шутеры','shooter','fps'],horror:['хоррор','хорроры','ужасы','horror'],indie:['инди','indie'],rpg:['экшен','экшены','экшн','ролевые игры','ролевая игра','rpg','action','экшен rpg'],surv:['выживание','survival'],sim:['симулятор','симуляторы','simulation','simulator'],anime:['аниме','anime','визуальная новелла'],coop:['кооператив','кооп','co-op','кооперативные игры'],br:['королевская битва','батл рояль','батл-рояль','battle royale']};
-const STEAMEN={'азартная':'gambling','азартные игры':'gambling','демоны':'demons','психологический хоррор':'psychological horror','визуальная новелла':'visual novel','рогалик':'roguelike','роглайт':'roguelite','аниме':'anime','казуальная':'casual game','инди':'indie','хоррор':'horror','ужасы':'horror','выживание':'survival','выживание в хорроре':'survival horror','кооператив':'co-op','мультиплеер':'multiplayer','сетевой кооператив':'online co-op','от первого лица':'first-person','от третьего лица':'third-person','сюжетная':'story rich','глубокий сюжет':'story rich','атмосферная':'atmospheric','мрачная':'dark','темное фэнтези':'dark fantasy','тёмное фэнтези':'dark fantasy','фэнтези':'fantasy','научная фантастика':'sci-fi','киберпанк':'cyberpunk','постапокалипсис':'post-apocalyptic','зомби':'zombies','юмор':'funny','комедия':'comedy','милая':'cute','расслабляющая':'relaxing','сложная':'difficult','соулслайк':'soulslike','метроидвания':'metroidvania','платформер':'platformer','головоломка':'puzzle','карточная':'card game','пошаговая':'turn-based','стратегия':'strategy','симулятор':'simulation','строительство':'building','крафтинг':'crafting','песочница':'sandbox','исследование':'exploration','приключение':'adventure','экшен':'action','шутер':'shooter','слэшер':'hack and slash','файтинг':'fighting','ритм':'rhythm','романтика':'romance','симулятор свиданий':'dating sim','несколько концовок':'multiple endings','выбор имеет значение':'choices matter','женщина-протагонист':'female protagonist','загадка':'mystery','мистика':'mystery','детектив':'detective','стелс':'stealth','пиксельная':'pixel graphics','ретро':'retro','короткая':'short','для одного игрока':'singleplayer','королевская битва':'battle royale','лутер-шутер':'looter shooter','гача':'gacha','алкоголь':'alcohol','монстры':'monsters','магия':'magic','готика':'gothic','мифология':'mythology','лавкрафт':'lovecraftian','выбор':'choices matter','интерактивная литература':'interactive fiction','кликер':'clicker','idle':'idle','менеджмент':'management','приключенческие игры':'adventure game','приключения':'adventure game','казуальные игры':'casual game','стратегии':'strategy game','стратегия':'strategy game','гонки':'racing game','спортивные игры':'sports game','спорт':'sports game','массовые многопользовательские':'mmo','ммо':'mmo','бесплатные':'free to play','бесплатно':'free to play','ранний доступ':'early access','головоломки':'puzzle game','платформеры':'platformer','файтинги':'fighting game','песочницы':'sandbox game','открытый мир':'open world','рогалики':'roguelike','карточные игры':'card games','настольные игры':'board games','визуальные новеллы':'visual novel','ритм-игры':'rhythm game','образовательные':'educational game','музыкальные':'music game','семейные':'family game','пошаговые стратегии':'turn-based strategy','стратегии в реальном времени':'rts','градостроительство':'city builder','менеджмент':'management game','для одного игрока':'singleplayer','для нескольких игроков':'multiplayer','сюжетные игры':'story rich','атмосферные':'atmospheric','пиксельная графика':'pixel graphics','2d':'2d game','3d':'3d game','юмор':'funny game','милые':'cute game','уютные':'cozy game','психологический хоррор':'psychological horror'};
-const gnorm=x=>x.toLowerCase().replace(/ё/g,'е').replace(/[^\p{L}\p{N}\s-]/gu,' ').replace(/-/g,' ').replace(/\s+/g,' ').trim();
-const gstems=x=>gnorm(x).split(' ').filter(w=>w&&w!=='игры'&&w!=='игра').map(stem).sort().join(' ');
-function findChip(name){const n=gnorm(name),st=gstems(name);
- for(const[k,a]of Object.entries(GAL))if(GEN[k]&&a.some(x=>gnorm(x)===n||gstems(x)===st))return k;
- for(const[k,v]of Object.entries(GEN)){if(gnorm(v.n)===n||(st&&gstems(v.n)===st))return k;if(v.p&&v.p.some(([r])=>r&&gnorm(r)===n))return k}
- return null}
-const MAXG=10;
-function steamSplit(raw){return[...new Set((raw||'').replace(/^\s*(жанры?|genres?|теги|tags|метки)\s*:\s*/i,'').replace(/(\p{Ll})(\p{Lu}\p{Ll})/gu,'$1\n$2').split(/[,;\t\n\r|•·+]+/).map(x=>x.trim()).filter(x=>x&&x.length>1))]}
-function importSteam(src){const raw=typeof src==='string'?src:$('#g-steam').value;if(!raw.trim())return;
- const items=steamSplit(raw);
- let made=0;const keys=[];
- for(const it of items){let k=findChip(it);
-  if(!k){const lc=gnorm(it),en=STEAMEN[lc]||tr(lc);k='c'+Date.now()+Math.floor(Math.random()*1e4);GEN[k]={n:it[0].toUpperCase()+it.slice(1),p:[[lc,en||null]]};made++}
-  if(!keys.includes(k))keys.push(k)}
- const imp=keys.slice(0,MAXG);gsel=imp.concat(gsel.filter(k=>!imp.includes(k))).slice(0,MAXG);const added=imp.length,skipped=keys.length-imp.length;
- saveGen();rememberG();renderG();generate();$('#g-steam').value='';
- toast(`Жанров включено: ${added}`+(made?`, новых кнопок: ${made}`:'')+(skipped?`, не влезло (макс. ${MAXG}): ${skipped}`:''))}
-$('#g-steam-go').addEventListener('click',importSteam);
-$('#g-steam').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();importSteam()}});
-$('#g-steam').addEventListener('paste',e=>{const t=e.clipboardData&&e.clipboardData.getData('text');if(!t)return;e.preventDefault();const el=e.target,ins=steamSplit(t).join(', '),a=el.selectionStart??el.value.length,b=el.selectionEnd??el.value.length;let pre=el.value.slice(0,a),post=el.value.slice(b);if(pre.trim()&&!/,\s*$/.test(pre))pre=pre.replace(/\s*$/,', ');if(post.trim()&&!/^\s*,/.test(post))post=', '+post.replace(/^\s*/,'');el.value=pre+ins+post;const c=(pre+ins).length;el.setSelectionRange(c,c)});
-$('#gf-cancel').addEventListener('click',()=>{$('#g-gform').hidden=true});
-function gfPairs(){const sp=v=>v.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);const ru=[...new Set(sp($('#gf-tags').value))],en=sp($('#gf-en').value);
- const p=ru.map((r,i)=>[r,en[i]||tr(r)]);en.slice(ru.length).forEach(e=>p.push([null,e]));return p}
-function gfPrev(){const p=gfPairs();$('#gf-prev').textContent=p.length?'Пары: '+p.map(([r,e])=>(r||'—')+' → '+(e||'без перевода')).join(' · '):''}
-$('#gf-tags').addEventListener('input',gfPrev);$('#gf-en').addEventListener('input',gfPrev);
-$('#gf-save').addEventListener('click',()=>{const n=$('#gf-name').value.trim(),p=gfPairs();
- if(!n){$('#gf-name').focus();toast('Впишите название');return}if(!p.length){$('#gf-tags').focus();toast('Добавьте хотя бы один тег');return}
- if(gEdit&&GEN[gEdit]){GEN[gEdit]={n,p}}else{const k='c'+Date.now();GEN[k]={n,p};if(gsel.length<MAXG)gsel.push(k);rememberG()}
- saveGen();$('#g-gform').hidden=true;renderG();generate();toast('Жанр сохранён')});
+
 let lastG=gkey();
 function gameChanged(force){const k=gkey();if(k===lastG&&!force)return;lastG=k;AIR=null;loadAbout();if(!autoG()){gsel=[];renderG()}generate()}
 $('#g-ents').addEventListener('click',e=>{const b=e.target.closest('[data-en]');if(!b)return;const k=gkey(),w=showEnts.cur[b.dataset.en];if(!k){toast('Сначала выберите игру');return}
