@@ -88,6 +88,7 @@ textarea{min-height:260px;resize:vertical;line-height:1.5}
 .tags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .tags .tg{min-height:34px;border-radius:999px;padding:0 12px;font-size:14px;font-weight:500}
 .tags .tg.off{opacity:.45;text-decoration:line-through}
+.titles li.flash{animation:fl 1.6s ease}@keyframes fl{0%,40%{background:light-dark(#ffe0e7,#4a1422)}}
 .titles li.sel{background:light-dark(#fff0f3,#2a1016);box-shadow:inset 3px 0 0 var(--red);padding-left:10px}
 #g-list li{cursor:pointer}
 .tags span{background:var(--soft);border-radius:999px;padding:4px 12px;font-size:14px}
@@ -131,7 +132,7 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 <div class="grid">
 <form id="gf" onsubmit="return false">
 <h2>Что делаем?</h2>
-<div class="tools gtop"><button class="pri" type="button" id="g-ai">✨ ИИ-генерация</button><button type="button" id="g-go">Сгенерировать</button><button type="button" id="g-more">Ещё варианты</button></div>
+<div class="tools gtop"><button class="pri big" type="button" id="g-ai">✨ ИИ-генерация</button></div>
 <p class="meta aist" id="ai-st"></p>
 <details id="ai-set"><summary>Настройки ИИ (Gemini)</summary>
 <label for="ai-key">Ключ Gemini API</label>
@@ -171,8 +172,8 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;f
 </form>
 <div class="right">
 <section id="s-titles">
-<div class="shead"><h2>Названия <span class="aibadge" id="ai-badge" hidden>✨ ИИ</span></h2><span class="acts"><button type="button" id="g-ai2">✨ Ещё от ИИ</button><button type="button" id="g-more2">↻ Ещё варианты</button></span></div>
-<p class="meta">Зелёная полоса: до 60 символов, целиком видно в поиске. Красная: обрежется.</p>
+<div class="shead"><h2>Названия <span class="aibadge" id="ai-badge" hidden>✨ ИИ</span></h2><span class="acts"><button type="button" id="g-ai2">✨ Ещё от ИИ</button></span></div>
+<p class="meta" id="g-hint">Зелёная полоса: до 60 символов, целиком видно в поиске. Красная: обрежется.</p>
 <ul class="titles" id="g-list"></ul>
 </section>
 <section id="s-rest">
@@ -475,11 +476,10 @@ function genTags(d){const G=d.g,P=preset(G),R=($('#g-ru').value.trim())||(P?P.ru
  // бренд — всегда
  d.chs.forEach(c=>{if(!seen.has(lc(c))){res.push(c);seen.add(lc(c))}});
  return res}
-function renderTitles(list){$('#g-list').innerHTML=list.map((t,i)=>{const n=[...t].length,on=B.title===t;return`<li class="${on?'sel':''}" data-pick="${i}"><span class="t">${esc(t)}</span><span class="acts"><button data-pk="${i}" class="${on?'pri':''}">${on?'Выбрано ✓':'Выбрать'}</button><button data-c="${i}">Копировать</button></span><span class="bar"><i class="${n>60?'long':''}" style="width:${Math.min(100,n/100*100)}%"></i></span><span class="meta">${n} симв.</span></li>`}).join('');renderTitles.cur=list}
+function renderTitles(list){if(!list||!list.length){renderTitles.cur=[];$('#g-list').innerHTML='<li class="empty">Нажми «✨ ИИ-генерация» — Gemini придумает 8 названий под игру, жанры и тему.</li>';return}$('#g-list').innerHTML=list.map((t,i)=>{const n=[...t].length,on=B.title===t;return`<li class="${on?'sel':''}" data-pick="${i}"><span class="t">${esc(t)}</span><span class="acts"><button data-pk="${i}" class="${on?'pri':''}">${on?'Выбрано ✓':'Выбрать'}</button><button data-c="${i}">Копировать</button></span><span class="bar"><i class="${n>60?'long':''}" style="width:${Math.min(100,n/100*100)}%"></i></span><span class="meta">${n} симв.</span></li>`}).join('');renderTitles.cur=list}
 let AIR=null;
-function generate(src){if(src==='user'||src==='game')AIR=null;const d=data();if(AIR&&AIR.cover)d.cover=AIR.cover;setTimeout(renderReady,0);$('#ai-badge').hidden=!AIR;renderTitles(AIR?AIR.titles:genTitles(d));$('#g-desc').value=genDesc(d);const tg=AIR?AIR.tags:genTags(d);curTags=tg;renderTagsSel();$('#g-tlen').textContent=`${tg.length} тегов · ${tagLen(tg)} символов (оптимально 280–400, лимит YouTube 500)`;store.set('yt-form',{gsel,ru:$('#g-ru').value,topic:$('#g-topic').value,game:$('#g-game').value,style:$('#g-style').value})}
+function generate(src){if(src==='user'||src==='game')AIR=null;const d=data();if(AIR&&AIR.cover)d.cover=AIR.cover;setTimeout(renderReady,0);$('#ai-badge').hidden=!AIR;renderTitles(AIR?AIR.titles:[]);$('#g-desc').value=genDesc(d);const tg=AIR?AIR.tags:[];curTags=tg;renderTagsSel();$('#g-tlen').textContent=tg.length?`${tg.length} тегов · ${tagLen(tg)} символов (оптимально 280–400, лимит YouTube 500)`:'Теги появятся после ✨ ИИ-генерации';store.set('yt-form',{gsel,ru:$('#g-ru').value,topic:$('#g-topic').value,game:$('#g-game').value,style:$('#g-style').value})}
 const f=store.get('yt-form',null);if(f){if(Array.isArray(f.gsel))gsel=f.gsel;if(f.ru)$('#g-ru').value=f.ru;$('#g-topic').value=f.topic;$('#g-game').value=f.game;$('#g-style').value=f.style==='fun'?'chill':f.style;if(!$('#g-style').value)$('#g-style').value='hype';0}
-$('#g-go').addEventListener('click',()=>generate('user'));
 let games=store.get('yt-games',null)||['Fortnite','Apex Legends','Warzone','Valorant','Warframe','Resident Evil','Pukey Goddess Shot Trick'].map(g=>({g,r:RU[g.toLowerCase()]||''}));
 function renderChips(){const cur=$('#g-game').value.trim().toLowerCase();$('#g-chips').innerHTML=games.map((x,i)=>`<span class="chip ${x.g.toLowerCase()===cur?'on':''}"><button type="button" data-gi="${i}">${esc(x.g)}</button><button type="button" data-gx="${i}" aria-label="Убрать ${esc(x.g)}">×</button></span>`).join('')+'<button type="button" id="g-addgame">+ Добавить текущую</button>'}
 $('#g-chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -551,8 +551,6 @@ let ruAuto=!$('#g-ru').value.trim();
 $('#g-ru').addEventListener('input',()=>{ruAuto=!$('#g-ru').value.trim()});
 $('#g-game').addEventListener('input',()=>{if(ruAuto)$('#g-ru').value=$('#g-game').value.trim()?translit($('#g-game').value):''});
 $('#g-game').addEventListener('change',()=>{if(ruAuto||!$('#g-ru').value.trim()){$('#g-ru').value=translit($('#g-game').value);ruAuto=true}});
-$('#g-more2').addEventListener('click',()=>$('#g-more').click());
-$('#g-more').addEventListener('click',()=>{if(AIR){AIR=null;generate()}else renderTitles(genTitles(data()))});
 $('#g-list').addEventListener('click',e=>{const t=renderTitles.cur,b=e.target.closest('button'),li=e.target.closest('li[data-pick]');if(b&&b.dataset.c){copy(t[b.dataset.c],b);return}if(!li)return;const v=t[li.dataset.pick];B.title=B.title===v?'':v;saveB();renderTitles(t);renderReady();if(B.title)toast('Название выбрано — оно во вкладке «Готово к стриму»');});
 $('#c-game').addEventListener('click',()=>{const g=$('#g-game').value.trim();g?copy(g,$('#c-game')):toast('Сначала впишите игру')});
 $('#c-desc').addEventListener('click',e=>copy($('#g-desc').value,e.currentTarget));
@@ -564,17 +562,18 @@ const aiSt=(t,bad)=>{const e=$('#ai-st');e.textContent=t||'';e.style.color=bad?'
 async function aiModels(key){const r=await fetch(GAPI+'models?pageSize=200',{headers:{'x-goog-api-key':key}});if(!r.ok)throw aiErr(r.status,await r.text());const j=await r.json();
  const ok=(j.models||[]).filter(m=>(m.supportedGenerationMethods||[]).includes('generateContent')).map(m=>m.name.replace(/^models\//,'')).filter(n=>/gemini/.test(n)&&!/(image|tts|audio|live|embed|vision|thinking-exp|learnlm|robotics|computer)/.test(n));
  const ver=n=>{const m=n.match(/gemini-(\d+(?:\.\d+)?)/);return m?parseFloat(m[1]):0};
- const score=n=>(/flash/.test(n)?100:0)+(/lite/.test(n)?-20:0)+(/pro/.test(n)?-40:0)+(/preview|exp/.test(n)?-5:0)+(/latest/.test(n)?3:0)+ver(n);
- return ok.sort((a,b)=>score(b)-score(a))}
+ const score=n=>(/flash/.test(n)?100:0)+(/lite/.test(n)?5:0)+(/pro/.test(n)?-40:0)+(/preview|exp/.test(n)?-5:0)+(/latest/.test(n)?3:0)+ver(n);
+ const lite=ok.filter(n=>/flash-lite/.test(n));return (lite.length?lite:ok).sort((a,b)=>score(b)-score(a))}
 function aiErr(code,txt){let m='';try{m=JSON.parse(txt).error.message}catch(e){}
- const msg=code===400&&/key/i.test(m)?'Ключ не подошёл — проверь, что скопирован целиком':code===403?'Доступ запрещён: ключ отключён или API не включён':code===429?'Лимит бесплатных запросов исчерпан, попробуй через минуту':code===404?'Модель не найдена — нажми «Проверить» ещё раз':'Ошибка Gemini '+code+(m?': '+m:'');const e=new Error(msg);e.code=code;return e}
+ const msg=code===503||code===500?'Серверы Gemini сейчас перегружены — попробуй через минуту':code===400&&/key/i.test(m)?'Ключ не подошёл — проверь, что скопирован целиком':code===403?'Доступ запрещён: ключ отключён или API не включён':code===429?'Лимит бесплатных запросов исчерпан, попробуй через минуту':code===404?'Модель не найдена — нажми «Проверить» ещё раз':'Ошибка Gemini '+code+(m?': '+m:'');const e=new Error(msg);e.code=code;return e}
 function renderModels(list,cur){$('#ai-model').innerHTML=list.length?list.map(n=>`<option value="${esc(n)}" ${n===cur?'selected':''}>${esc(n)}</option>`).join(''):'<option value="">Нет подходящих моделей</option>'}
+if(AIK.model&&!/flash-lite/.test(AIK.model)){AIK.model='';store.set('ai-models',[])}
 $('#ai-key').value=AIK.key;if(AIK.model)renderModels([AIK.model],AIK.model);
 if(!AIK.key)aiSt('Чтобы включить ИИ, вставь бесплатный ключ Gemini в «Настройки ИИ».');
 $('#ai-key').addEventListener('change',()=>{AIK.key=$('#ai-key').value.trim()});
 $('#ai-model').addEventListener('change',()=>{AIK.model=$('#ai-model').value});
 $('#ai-check').addEventListener('click',async e=>{const b=e.currentTarget,key=$('#ai-key').value.trim();if(!key){toast('Вставь ключ');return}AIK.key=key;b.classList.add('busy');aiSt('Проверяю ключ…');
- try{const l=await aiModels(key);const cur=l.includes(AIK.model)?AIK.model:l[0]||'';AIK.model=cur;renderModels(l,cur);aiSt(cur?'Ключ работает ✓ Модель: '+cur:'Ключ работает, но подходящих моделей нет',!cur)}
+ try{const l=await aiModels(key);const cur=l.includes(AIK.model)&&/flash-lite/.test(AIK.model)?AIK.model:l[0]||'';AIK.model=cur;store.set('ai-models',l);renderModels(l,cur);aiSt(cur?'Ключ работает ✓ Модель: '+cur:'Ключ работает, но подходящих моделей нет',!cur)}
  catch(err){aiSt(err.code?err.message:'Нет связи с Google. Если открыто на claude.ai — ИИ работает только в версии с GitHub или файла.',true)}finally{b.classList.remove('busy')}});
 function aiContext(){const d=data(),E=d.about,gn=gsel.filter(k=>GEN[k]);
  return{game:d.g,game_ru:$('#g-ru').value.trim(),topic:d.T,style:STN[d.st]||d.st,genres:gn.map(k=>({name:GEN[k].n,tags:(GEN[k].p||[]).flat().filter(Boolean).slice(0,6)})),
@@ -585,13 +584,21 @@ const AISYS=`Ты — помощник русскоязычного стриме
 3) tags — 12–16 тегов для YouTube: пары «русский + английский аналог», название игры латиницей и по-русски не больше чем в 3 тегах каждое, жанры и образы, без темы стрима, без решёток, суммарно 250–380 символов. Ник канала не добавляй.
 4) cover — заголовок для обложки: 2–3 слова, ударно, можно с «?!».
 Ответ — только JSON: {"titles":[...],"teaser":"...","tags":[...],"cover":"..."}`;
+async function aiCall(key,model,body,setM){let list=store.get('ai-models',[]);if(!list.length){try{list=await aiModels(key);store.set('ai-models',list)}catch(e){list=[]}}
+ const order=[...new Set([model,...list])].filter(Boolean).slice(0,5);let last;
+ for(const m of order){for(let a=0;a<2;a++){const noThink=store.get('ai-nothink',{});const b2=JSON.parse(JSON.stringify(body));if(!noThink[m])b2.generationConfig.thinkingConfig={thinkingBudget:0};
+  const r=await fetch(GAPI+'models/'+encodeURIComponent(m)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(b2)});
+  if(r.ok){setM(m);return r}const txt=await r.text();last=aiErr(r.status,txt);
+  if(r.status===400&&!noThink[m]&&/thinking/i.test(txt)){noThink[m]=1;store.set('ai-nothink',noThink);a--;continue}
+  if(r.status===503||r.status===500){aiSt('✨ '+m+' перегружена, пробую ещё раз…');await new Promise(z=>setTimeout(z,1500*(a+1)));continue}
+  if(r.status===429||r.status===404){aiSt('✨ '+m+' недоступна, пробую другую модель…');break}throw last}}
+ throw last||new Error('Нет доступных моделей')}
 async function aiGenerate(btn){const key=AIK.key;if(!key){$('#ai-set').open=true;$('#ai-key').focus();aiSt('Сначала вставь ключ Gemini и нажми «Проверить».',true);return}
  if(!$('#g-game').value.trim()){toast('Впиши игру');return}
- let model=AIK.model;btn&&btn.classList.add('busy');aiSt('✨ ИИ думает…');
+ let model=AIK.model;btn&&btn.classList.add('busy');const t0=Date.now();aiSt('✨ ИИ думает…');const tick=setInterval(()=>{const e=$('#ai-st');if(/думает/.test(e.textContent))e.textContent='✨ ИИ думает… '+Math.round((Date.now()-t0)/1000)+' с'},1000);
  try{if(!model){const l=await aiModels(key);model=l[0];AIK.model=model;renderModels(l,model)}
-  const body={systemInstruction:{parts:[{text:AISYS}]},contents:[{role:'user',parts:[{text:JSON.stringify(aiContext())}]}],generationConfig:{temperature:1,responseMimeType:'application/json'}};
-  const r=await fetch(GAPI+'models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
-  if(!r.ok)throw aiErr(r.status,await r.text());
+  const body={systemInstruction:{parts:[{text:AISYS}]},contents:[{role:'user',parts:[{text:JSON.stringify(aiContext())}]}],generationConfig:{temperature:1,responseMimeType:'application/json',maxOutputTokens:1500}};
+  const r=await aiCall(key,model,body,m=>{model=m;AIK.model=m});
   const j=await r.json(),txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('').replace(/^```(json)?|```$/g,'').trim();
   let o;try{o=JSON.parse(txt)}catch(e){const m=txt.match(/\{[\s\S]*\}/);o=m?JSON.parse(m[0]):null}
   if(!o||!Array.isArray(o.titles))throw new Error('ИИ ответил непонятно, попробуй ещё раз');
@@ -601,9 +608,9 @@ async function aiGenerate(btn){const key=AIK.key;if(!key){$('#ai-set').open=true
   const tags=[];for(const t of (o.tags||[]).map(t=>String(t).replace(/^#/,'').replace(/\s+/g,' ').trim()).filter(Boolean)){if(tags.some(x=>x.toLowerCase()===t.toLowerCase()))continue;if(tagLen(tags.concat(t,CH_TAGS))>400)break;tags.push(t)}
   CH_TAGS.forEach(c=>{if(!tags.some(x=>x.toLowerCase()===c.toLowerCase()))tags.push(c)});
   AIR={titles,teaser:o.teaser?String(o.teaser).trim():'',tags,cover:o.cover?String(o.cover).trim().replace(/^[«"]|[»"]$/g,''):''};
-  generate();aiSt('✨ Готово: '+model)}
+  if(!B.title||!titles.includes(B.title)){B.title=titles[0];saveB()}generate();setTimeout(()=>{const li=$('#g-list li.sel')||$('#g-list li');if(li){li.scrollIntoView({behavior:'smooth',block:'center'});li.classList.add('flash');setTimeout(()=>li.classList.remove('flash'),1600)}},50);toast('✨ Готово — первое название уже выбрано, можно сменить кликом');aiSt('✨ Готово за '+((Date.now()-t0)/1000).toFixed(1)+' с · '+model)}
  catch(err){aiSt(err.message||'Не удалось получить ответ ИИ',true);if(!err.code&&/fetch/i.test(String(err)))aiSt('Нет связи с Google. На claude.ai ИИ не работает — открой версию с GitHub.',true)}
- finally{btn&&btn.classList.remove('busy')}}
+ finally{clearInterval(tick);btn&&btn.classList.remove('busy')}}
 $('#g-ai').addEventListener('click',e=>aiGenerate(e.currentTarget));
 $('#g-ai2').addEventListener('click',e=>aiGenerate(e.currentTarget));
 /* компрессор обложки */
